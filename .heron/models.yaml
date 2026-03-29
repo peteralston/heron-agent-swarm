@@ -1,0 +1,84 @@
+---
+models:
+  - alias: openai-flagship
+    provider: openai
+    model: gpt-5.1-codex
+    location: https://api.openai.com/v1
+    capabilities:
+      max_context_tokens: 128000
+      recommended_context_tokens: 32000
+      runtime_class: remote
+      estimated_vram_gb: 0
+    credentials:
+      type: env
+      env_var: OPENAI_API_KEY
+    notes: Default flagship manager model.
+
+  - alias: openai-critic-lite
+    provider: openai
+    model: gpt-5-mini
+    location: https://api.openai.com/v1
+    capabilities:
+      max_context_tokens: 400000
+      recommended_context_tokens: 32768
+      runtime_class: remote
+      estimated_vram_gb: 0
+    credentials:
+      type: env
+      env_var: OPENAI_API_KEY
+    notes: Lower-cost remote Critic model for taste and UX review.
+
+  - alias: qwen-judge-local
+    provider: openai-compatible
+    model: Qwen/Qwen3.5-27B-FP8
+    location: http://localhost:8000/v1
+    capabilities:
+      max_context_tokens: 65536
+      recommended_context_tokens: 32768
+      runtime_class: local-heavy
+      estimated_vram_gb: 32
+    credentials:
+      type: none
+    notes: Local Sage judge model on the same Qwen 3.5 27B FP8 TurboQuant runtime.
+
+  - alias: qwen-bot-local
+    provider: openai-compatible
+    model: Qwen/Qwen3.5-27B-FP8
+    location: http://localhost:8000/v1
+    capabilities:
+      max_context_tokens: 65536
+      recommended_context_tokens: 49152
+      runtime_class: local-heavy
+      estimated_vram_gb: 32
+    credentials:
+      type: none
+    notes: Qwen 3.5 27B FP8 with TurboQuant on the local vLLM/OpenAI-compatible endpoint for long-context swarm runs.
+
+  - alias: anthropic-strong
+    provider: anthropic
+    model: claude-opus-4-5
+    location: https://api.anthropic.com
+    capabilities:
+      max_context_tokens: 200000
+      recommended_context_tokens: 24000
+      runtime_class: remote
+      estimated_vram_gb: 0
+    credentials:
+      type: env
+      env_var: ANTHROPIC_API_KEY
+    notes: Optional high-capability remote model.
+
+  - alias: custom-inline-example
+    provider: openai-compatible
+    model: local-dev-model
+    location: http://localhost:8001/v1
+    capabilities:
+      max_context_tokens: 32768
+      recommended_context_tokens: 8192
+      runtime_class: local-medium
+      estimated_vram_gb: 12
+    credentials:
+      type: literal
+      env_var: OPENAI_API_KEY
+      value: replace-me
+    notes: Example inline credential entry for local experiments.

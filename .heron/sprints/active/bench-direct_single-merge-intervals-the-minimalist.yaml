@@ -1,0 +1,50 @@
+---
+sprint_id: bench-direct_single-merge-intervals-the-minimalist
+title: Implement mergeIntervals in .heron/benchmarks/tasks/merge-intervals/solution.cjs so overlapping and touching intervals are merged correctly.
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 90000
+  spent_tokens: 0
+  remaining_tokens: 90000
+lead_personas:
+  - The Minimalist
+support_personas:
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 95.6
+  summary: The Minimalist for bench-direct_single-merge-intervals-the-minimalist passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: idle
+  mode: pending
+  winner: pending
+  rounds: 0
+  winner_weighted: 0
+  sage_status: queued
+  sage_weighted_total: 0
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - pending
+winning_candidate: The Minimalist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Pi assistant summary: Implemented mergeIntervals by sorting intervals by start time, then iterating to merge overlapping or touching intervals where the next interval's start is less than or equal to the current merged interval's end.
+  - Imported Pi session: .heron/pi_sessions/2026-03-29T16-17-34-269Z_c56361c0-17d9-4d69-9666-643a4bbe5bd5.jsonl
+  - Target file: .heron/benchmarks/tasks/merge-intervals/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/merge-intervals/test.cjs
+  - Benchmark strategy: Direct single-agent baseline
+  - Use the benchmark task as the only implementation scope.
+  - Prefer direct code changes over unrelated Heron refactors.

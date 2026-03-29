@@ -1,0 +1,54 @@
+---
+sprint_id: bench-swarm_duo-merge-intervals-the-minimalist
+title: Implement mergeIntervals in .heron/benchmarks/tasks/merge-intervals/solution.cjs so overlapping and touching intervals are merged correctly.
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 90000
+  spent_tokens: 0
+  remaining_tokens: 90000
+lead_personas:
+  - The Minimalist
+  - The Architect
+support_personas:
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 95.6
+  summary: The Architect for bench-swarm_duo-merge-intervals-the-minimalist passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: mvp
+  winner: The Architect
+  rounds: 1
+  winner_weighted: 95.6
+  sage_status: pass
+  sage_weighted_total: 95.6
+  critic_status: skipped
+  critic_weighted_total: 0
+  critic_policy: advisory
+  log: .heron/logs/agents/bench-swarm_duo-merge-intervals-the-minimalist-swarm-2026-03-29T16-19-55-150Z.json
+  events:
+    - Winner The Architect finished mvp at 95.6.
+    - Sage pass 95.6 in code mode.
+    - Critic skipped 0 policy=advisory.
+    - Rounds 1; concurrency 1; personas The Minimalist, The Architect.
+    - Log .heron/logs/agents/bench-swarm_duo-merge-intervals-the-minimalist-swarm-2026-03-29T16-19-55-150Z.json.
+winning_candidate: The Architect
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Swarm round: phase=mvp phase_index=1 round=1 personas=The Minimalist, The Architect pass=2/2 best=The Architect pass 95.6
+  - Target file: .heron/benchmarks/tasks/merge-intervals/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/merge-intervals/test.cjs
+  - Benchmark strategy: Two-bot live swarm
+  - Use the benchmark task as the only implementation scope.
+  - Prefer direct code changes over unrelated Heron refactors.

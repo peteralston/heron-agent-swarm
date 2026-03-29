@@ -1,0 +1,77 @@
+---
+sprint_session:
+  constraints:
+    min_rounds: 1
+    max_rounds: 5
+    min_budget_tokens: 100000
+    max_budget_tokens: 5000000
+    concurrency_limit: 6
+  optimization:
+    engine: turboquant
+    batching: continuous
+    target_context_tokens: 4096
+
+spec_sections:
+  - section: "## Objective"
+    description: State the requirement clearly and avoid prescribing the implementation unless necessary.
+  - section: "## Technical Contract"
+    description: Capture interfaces, types, performance bounds, memory constraints, and environment assumptions.
+  - section: "## Sage Grading Weights"
+    description: Assign task-specific importance to quality, originality, craft, and functionality.
+  - section: "## Reference Guidelines"
+    description: Point to the relevant domain best-practice markdown documents and persona files.
+
+swarm_personalities:
+  - agent: The Minimalist
+    focus: Code legibility, smaller dependency surfaces, and shortest-path implementation.
+    roster_status: starter
+  - agent: The Architect
+    focus: Scalable boundaries, modularity, and future-proof integration.
+    roster_status: starter
+  - agent: The Pragmatist
+    focus: Defensive error handling and stable feature delivery.
+    roster_status: starter
+  - agent: The Maverick
+    focus: Creative, non-obvious approaches to technical bottlenecks.
+    roster_status: starter
+  - agent: The Empathetic
+    focus: Operator experience, documentation quality, and API ergonomics.
+    roster_status: starter
+  - agent: The Formalist
+    focus: Strong type discipline and correctness-driven design.
+    roster_status: bench
+
+the_sage:
+  model: qwen-27b-moe
+  fallback_model: openai-flagship
+  tools:
+    - playwright_mcp
+    - linter_suite
+    - type_checker
+  adversarial_mode: contract_negotiation
+
+knowledge:
+  default_provider: postgres-local
+  providers:
+    - alias: paperlantern-code
+      type: remote_mcp
+      enabled: false
+    - alias: postgres-local
+      type: local_mcp
+      enabled: true
+      transport: stdio
+      config_path: .heron/mcp/knowledge-postgres.json
+      connection_env_var: HERON_KNOWLEDGE_POSTGRES_URL
+  role_access:
+    manager: postgres-local
+    sage: postgres-local
+    swarm: postgres-local
+
+paths:
+  sprints: .heron/sprints
+  spec_kits: .heron/specs
+  honcho_memory: .heron/memory/honcho
+  knowledge: .heron/knowledge
+  mcp: .heron/mcp
+  playwright_artifacts: .heron/qa/playwright
+  agent_logs: .heron/logs/agents

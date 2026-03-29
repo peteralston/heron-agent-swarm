@@ -1,0 +1,193 @@
+---
+system:
+  name: Heron
+  flagship_model_alias: openai-flagship
+  objective: Spec-driven swarm orchestration for high-performance development
+  editor: code
+  storage_mode: local-first
+
+model_registry:
+  path: .heron/models.yaml
+
+auth:
+  flagship:
+    provider: openai-codex
+    env_var: OPENAI_API_KEY
+    auth_mode: oauth_token_store
+    token_store_path: /home/pete/.hermes/auth.json
+    token_provider: openai-codex
+    token_origin: hermes
+    profile_path: /home/pete/.openclaw/openclaw.json
+    profile_name: openai-codex:default
+    oauth_model: gpt-5.4
+    guidance: Reuse the local Hermes OpenAI OAuth token store for flagship ChatGPT-style auth, or switch back to OPENAI_API_KEY if needed.
+
+sprint_guardrails:
+  constraints:
+    min_rounds: 1
+    max_rounds: 5
+    concurrency_limit: 6
+    min_budget_tokens: 100000
+    max_budget_tokens: 5000000
+    max_context_tokens: 4096
+  optimization:
+    inference_engine: turboquant
+    batching: continuous
+
+context_planning:
+  optimization_mode: aggressive
+  local_vram_budget_gb: 96
+  target_active_bots: 2
+  context_backoff_per_extra_bot: 1024
+  anxiety_threshold_ratio: 0.72
+
+runtime_orchestration:
+  bot_launch_concurrency: 2
+  manager_concurrency: 1
+  sage_concurrency: 1
+  critic_concurrency: 1
+  max_parallel_sessions: 2
+
+task_swarming:
+  session_mode: mvp
+  max_mvp_phases: 3
+  completion_stability_rounds: 2
+  high_polish_fork_cap: 2
+
+paths:
+  briefs: .heron/specs/briefs
+  templates: .heron/specs/templates
+  sprints: .heron/sprints/active
+  retrospectives: .heron/retrospectives/memos
+  memory: .heron/memory/honcho
+  knowledge: .heron/knowledge
+  mcp: .heron/mcp
+  qa_artifacts: .heron/qa/playwright
+  agent_logs: .heron/logs/agents
+  personas: .heron/personas
+
+knowledge:
+  default_provider: postgres-local
+  providers:
+    - alias: paperlantern-code
+      type: remote_mcp
+      enabled: false
+      endpoint: https://code.paperlantern.ai/mcp
+      auth_env_var: PAPERLANTERN_API_KEY
+      notes: Optional remote coding knowledge provider. Early-access/invite-only is expected.
+    - alias: postgres-local
+      type: local_mcp
+      enabled: true
+      transport: stdio
+      config_path: .heron/mcp/knowledge-postgres.json
+      connection_env_var: HERON_KNOWLEDGE_POSTGRES_URL
+      notes: Local read-only coding knowledge fallback backed by PostgreSQL.
+  role_access:
+    manager: postgres-local
+    sage: postgres-local
+    critic: postgres-local
+    swarm: postgres-local
+
+manager:
+  name: Heron
+  role: flagship-manager
+  model_alias: openai-flagship
+  context_tokens: 64000
+  thinking: high
+  temperature: 0.1
+  responsibilities:
+    - decompose projects into bounded task contracts with explicit MVP scope and non-goals
+    - enforce spec-driven development and mode-aware acceptance criteria
+    - resolve ambiguity, architectural conflict, and failed convergence
+    - perform final integrated review across accepted task winners
+    - persist retrospectives into memory
+
+sage:
+  name: The Sage
+  role: objective-rubric-judge
+  model_alias: qwen-judge-local
+  fallback_model_alias: openai-flagship
+  context_tokens: 32768
+  thinking: xhigh
+  temperature: 0.0
+  adversarial_mode: contract_negotiation
+  evaluation_tools:
+    - playwright_mcp
+    - linter_suite
+    - type_checker
+  responsibilities:
+    - verify contract compliance and machine-checkable acceptance criteria
+    - score functional completeness, regression risk, and explicit design principles
+    - explain every deduction using contract language rather than taste
+  grading_weights:
+    contract_compliance: 0.3
+    functionality: 0.3
+    regression_risk: 0.2
+    design_principles: 0.2
+
+critic:
+  name: The Critic
+  role: taste-and-experience-reviewer
+  model_alias: openai-critic-lite
+  fallback_model_alias: openai-flagship
+  context_tokens: 32768
+  thinking: high
+  temperature: 0.2
+  evaluation_tools:
+    - playwright_mcp
+    - screenshot_review
+    - interactive_qa
+  responsibilities:
+    - evaluate taste, cohesion, clarity, and mode-fit for user-facing work
+    - review screenshots and interaction feel without redefining task scope
+    - escalate only when design principles or mode expectations are materially violated
+
+swarm_defaults:
+  model_alias: qwen-bot-local
+  context_tokens: 24576
+  thinking: high
+  temperature: 0.2
+
+swarm:
+  - name: The Minimalist
+    path: .heron/personas/minimalist.md
+    color: "#ff7edb"
+    focus: code legibility and dependency reduction
+    roster_status: starter
+    model_alias: qwen-bot-local
+  - name: The Architect
+    path: .heron/personas/architect.md
+    color: "#fede5d"
+    focus: modularity and long-term evolution
+    roster_status: starter
+    model_alias: qwen-bot-local
+  - name: The Pragmatist
+    path: .heron/personas/pragmatist.md
+    color: "#ff6e96"
+    focus: resilience and stable delivery
+    roster_status: starter
+    model_alias: qwen-bot-local
+  - name: The Maverick
+    path: .heron/personas/maverick.md
+    color: "#ff9e64"
+    focus: non-linear solutions and technical leverage
+    roster_status: starter
+    model_alias: qwen-bot-local
+  - name: The Empathetic
+    path: .heron/personas/empathetic.md
+    color: "#7edbff"
+    focus: human-centered UX and API ergonomics
+    roster_status: starter
+    model_alias: qwen-bot-local
+  - name: The Formalist
+    path: .heron/personas/formalist.md
+    color: "#a9ff7e"
+    focus: type-safety and provable correctness
+    roster_status: starter
+    model_alias: qwen-bot-local
+  - name: The Operator
+    path: .heron/personas/operator.md
+    color: "#d6d6d6"
+    focus: runtime behavior, failure handling, and observability
+    roster_status: starter
+    model_alias: qwen-bot-local

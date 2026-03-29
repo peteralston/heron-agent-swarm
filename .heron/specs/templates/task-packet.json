@@ -1,0 +1,36 @@
+{
+  "id": "TASK_001",
+  "title": "Describe the isolated coding task",
+  "module": "APP",
+  "feature": "Feature",
+  "priority": 1,
+  "status": "pending",
+  "complexity": "medium",
+  "functional_retries": 2,
+  "polish_passes": 1,
+  "sprint_iterations": 20,
+  "depends_on": [],
+  "workspace_mode": "vacuum",
+  "goal": "State the exact change this task must accomplish without referring to the whole project.",
+  "target_file": "src/example.ts",
+  "edit_scope": [
+    "src/example.ts"
+  ],
+  "reference_files": [
+    "README.md"
+  ],
+  "workspace_seed_files": [
+    "package.json"
+  ],
+  "acceptance_checks": [
+    "Target file behavior matches the task contract.",
+    "Verification command exits successfully."
+  ],
+  "verification_commands": [
+    "npm test -- --runInBand"
+  ],
+  "integration_contracts": [
+    "Specify the interfaces this task must preserve or satisfy for downstream tasks."
+  ],
+  "notes": "Keep the task narrow, verifiable, and composable with neighboring task bricks."
+}

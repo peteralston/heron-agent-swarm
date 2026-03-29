@@ -1,0 +1,50 @@
+{
+  "id": "CORE_SWARM_TASK_BRICKS",
+  "title": "Refactor Heron swarm work into isolated task bricks with vacuum staging",
+  "module": "CORE",
+  "feature": "SwarmTaskBricks",
+  "priority": 1,
+  "status": "active",
+  "complexity": "high",
+  "functional_retries": 3,
+  "polish_passes": 1,
+  "sprint_iterations": 24,
+  "depends_on": [],
+  "workspace_mode": "vacuum",
+  "goal": "Make swarm candidates work on a narrowly scoped task packet instead of a broad project copy, while preserving verification and downstream integration contracts.",
+  "target_file": ".heron/tools/heron.js",
+  "edit_scope": [
+    ".heron/tools/heron.js",
+    ".heron/heron-config.yaml",
+    ".heron/specs/templates/task-packet.json",
+    ".heron/tasks/packets/heron-swarm-task-bricks.json",
+    "README.md",
+    ".heron/tools/README.md"
+  ],
+  "reference_files": [
+    "Heron_Design_Documentation.md",
+    "Heron_Task_Swarming_Flow_Notes.md",
+    ".heron/sprints/active/sample-project-brief-sprint-v2.yaml"
+  ],
+  "workspace_seed_files": [
+    "package.json",
+    ".heron/heron-config.yaml",
+    ".heron/models.yaml",
+    "playwright_mcp_server",
+    "tui"
+  ],
+  "acceptance_checks": [
+    "A sprint can point at a task packet and stage candidates in a vacuum-style workspace.",
+    "Task packets declare explicit edit scope, references, and verification commands.",
+    "The active sprint can be linked to a task packet without hand-editing YAML.",
+    "npm run heron:verify passes after the task-brick changes."
+  ],
+  "verification_commands": [
+    "npm run heron:verify"
+  ],
+  "integration_contracts": [
+    "Preserve the existing Heron CLI entrypoints while adding task-packet support.",
+    "Keep sprint notes as the activation surface for task packet linkage so TUI and Sage can read the same contract."
+  ],
+  "notes": "This task deliberately narrows swarm work to the Heron task-brick system itself and avoids unrelated project-wide edits."
+}

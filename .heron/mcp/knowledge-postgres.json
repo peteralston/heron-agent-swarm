@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "knowledge-postgres": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-postgres",
+        "${HERON_KNOWLEDGE_POSTGRES_URL}"
+      ],
+      "env": {
+        "HERON_KNOWLEDGE_POSTGRES_URL": "${HERON_KNOWLEDGE_POSTGRES_URL}"
+      }
+    }
+  }
+}

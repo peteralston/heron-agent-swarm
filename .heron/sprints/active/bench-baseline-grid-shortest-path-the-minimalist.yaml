@@ -1,0 +1,25 @@
+---
+sprint_id: bench-baseline-grid-shortest-path-the-minimalist
+title: Implement shortestPathLength in .heron/benchmarks/tasks/grid-shortest-path/solution.cjs using shortest-path search over blocked cells.
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 60000
+  spent_tokens: 0
+  remaining_tokens: 60000
+lead_personas:
+  - The Minimalist
+support_personas:
+sage:
+  status: queued
+  current_focus: benchmark-acceptance-review
+winning_candidate: The Minimalist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pending
+notes:
+  - Target file: .heron/benchmarks/tasks/grid-shortest-path/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/grid-shortest-path/test.cjs
+  - Execute all edits in a single pass without stopping for user feedback.
+  - Make reasonable assumptions locally and finish with a working solution.

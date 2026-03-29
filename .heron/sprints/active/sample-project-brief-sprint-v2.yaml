@@ -1,0 +1,67 @@
+---
+sprint_id: sample-project-brief-sprint-v2
+title: Stand up a local Heron swarm scaffold that can orchestrate spec-driven sprints, expose real-time TUI visibility, and provide Sage QA hooks through Playwright MCP. - follow-on
+status: acceptance
+round: 4
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Minimalist
+  - The Architect
+support_personas:
+  - The Pragmatist
+  - The Maverick
+  - The Empathetic
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 93.1
+  summary: The Minimalist for sample-project-brief-sprint-v2 passed verification with runnable code shape
+critic:
+  status: pass
+  current_focus: critic-advisory
+  weighted_total: 87
+  blocking: no
+  summary: The Minimalist for sample-project-brief-sprint-v2 meets the current Critic taste bar mode=default doctor=pass typecheck=pass contract=present policy=advisory raw_blocking=no
+latest_run:
+  status: completed
+  mode: default
+  winner: The Minimalist
+  rounds: 4
+  winner_weighted: 93.1
+  sage_status: pass
+  sage_weighted_total: 93.1
+  critic_status: pass
+  critic_weighted_total: 87
+  critic_policy: advisory
+  log: .heron/logs/agents/sample-project-brief-sprint-v2-swarm-2026-03-29T04-45-40-220Z.json
+  events:
+    - Winner The Minimalist finished default at 93.1.
+    - Sage pass 93.1 in code mode.
+    - Critic pass 87 policy=advisory.
+    - Rounds 4; concurrency 7; personas The Minimalist, The Architect, The Pragmatist, The Maverick, The Empathetic, The Formalist, The Operator.
+    - Log .heron/logs/agents/sample-project-brief-sprint-v2-swarm-2026-03-29T04-45-40-220Z.json.
+winning_candidate: The Minimalist
+checks:
+  lint: pending
+  typecheck: pass
+  playwright: pass
+notes:
+  - Swarm round: phase=polish phase_index=1 round=2 personas=The Minimalist, The Architect, The Pragmatist, The Maverick, The Empathetic, The Formalist, The Operator pass=7/7 best=The Architect pass 97.4
+  - Swarm round: phase=polish phase_index=1 round=1 personas=The Minimalist, The Architect, The Pragmatist, The Maverick, The Empathetic, The Formalist, The Operator pass=7/7 best=The Architect pass 97.4
+  - Swarm round: phase=mvp phase_index=1 round=2 personas=The Minimalist, The Architect, The Pragmatist, The Maverick, The Empathetic, The Formalist, The Operator pass=7/7 best=The Architect pass 93.1
+  - Swarm round: phase=mvp phase_index=1 round=1 personas=The Minimalist, The Architect, The Pragmatist, The Maverick, The Empathetic, The Formalist, The Operator pass=7/7 best=The Architect pass 93.1
+  - Integration contract: Preserve the existing Heron CLI entrypoints while adding task-packet support.
+  - Verification command: npm run heron:verify
+  - Target file: .heron/tools/heron.js
+  - Task workspace mode: vacuum
+  - Task packet: .heron/tasks/packets/heron-swarm-task-bricks.json
+  - Previous winner: The Minimalist
+  - Inherited from: sample-project-brief-sprint
+  - Carry forward: Definition of done: The workspace contains runnable scaffolding for Heron configuration, personas, sprint templates, a TUI dashboard, and a Sage MCP server. | The contracts between the files are clear enough to extend into a real harness.
+  - Carry forward: Integration specifics: No integration constraints recorded.
+  - Carry forward: Memory recall: No prior memory recall captured.
+  - Carry forward: Source brief: .heron/specs/briefs/sample-project-brief.md
+  - Retrospective reference: .heron/retrospectives/memos/sample-project-brief-sprint.md

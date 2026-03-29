@@ -1,0 +1,28 @@
+---
+sprint_id: bootstrap-heron
+title: Bootstrap the Heron local scaffold
+status: acceptance
+round: 2
+budget:
+  allocated_tokens: 240000
+  spent_tokens: 81234
+  remaining_tokens: 158766
+lead_personas:
+  - The Architect
+  - The Pragmatist
+support_personas:
+  - The Minimalist
+  - The Empathetic
+  - The Formalist
+  - The Maverick
+sage:
+  status: evaluating
+  current_focus: integration-readiness
+winning_candidate: The Architect
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pending
+notes:
+  - Keep the runtime contracts file-backed and easy to inspect.
+  - Prefer scaffolding that can evolve into real orchestration rather than a throwaway demo.

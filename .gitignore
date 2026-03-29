@@ -1,0 +1,19 @@
+.DS_Store
+
+# Dependencies
+node_modules/
+tui/node_modules/
+playwright_mcp_server/node_modules/
+pi_agent_rust/target/
+
+# Local runtime/auth artifacts
+.pi/
+.heron/runtime/pi/
+.heron/pi_sessions/
+.heron/logs/
+
+# Generated benchmark outputs
+.heron/benchmarks/reports/
+
+# Local state churn
+.heron/state/active-sprint.txt
