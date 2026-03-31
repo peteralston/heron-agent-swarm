@@ -2,6 +2,8 @@
 
 ![Heron Pixel Art](./heron_pixelart.png)
 
+![Heron Fistbump](./heron_fistbump.png)
+
 Heron is a local multi-agent coding system built around task decomposition, evidence-based persona routing, isolated task workspaces, and a cheap-data flywheel for future persona fine-tuning.
 
 The design started from [`Heron_Design_Documentation.md`](./Heron_Design_Documentation.md), but the codebase has now evolved into a more concrete operating model:
