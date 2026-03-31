@@ -56,6 +56,8 @@ node .heron/tools/heron.js new-task-packet heron-swarm-task-bricks
 node .heron/tools/heron.js list-task-packets
 node .heron/tools/heron.js show-task-packet heron-swarm-task-bricks
 node .heron/tools/heron.js attach-task-packet .heron/tasks/packets/heron-swarm-task-bricks.json bootstrap-heron-v2
+node .heron/tools/heron.js show-benchmark-project .heron/benchmarks/projects/medium-foundation.json
+node .heron/tools/heron.js bootstrap-benchmark-project .heron/benchmarks/projects/medium-foundation.json
 node .heron/tools/heron.js run-pi-bot "The Minimalist" bootstrap-heron-v2
 node .heron/tools/heron.js run-swarm bootstrap-heron-v2
 node .heron/tools/benchmark.cjs "The Minimalist"
@@ -88,7 +90,7 @@ node .heron/tools/roster.js bench "The Maverick"
 node .heron/tools/roster.js create "The Analyst" analyst "#8fd3ff" starter "evidence gathering and synthesis"
 ```
 
-The tool updates both YAML config files and creates a persona markdown file when using `create`.
+The tool updates both YAML config files and creates a bot persona markdown file when using `create`.
 
 Model aliases from `.heron/models.yaml` are resolved at runtime. `run-pi-bot` passes `location` through to Pi, and `openai-compatible` aliases are written into project-local `.pi/models.json` overrides so custom endpoints can be launched through Pi without hand-editing Pi config. `run-sage` uses the same resolver and exports the resolved Sage runtime into the MCP process environment so the judge layer can report which alias, provider, model, endpoint, and context budget it is running under.
 
@@ -106,11 +108,16 @@ Reasoning and concurrency are also exposed directly:
 - `set-role-temperature` records role temperature policy for runtime metadata and future backend-specific launchers
 - `set-bot-concurrency` and `set-max-parallel-sessions` define orchestration limits for the swarm control plane
 
-`run-swarm` is the first real multi-bot execution command. It chooses active starter personas for the round, runs them with the configured concurrency caps, appends a single swarm-round summary into the sprint YAML, and writes a structured execution log into `.heron/logs/agents/`.
+`run-swarm` is the first real multi-bot execution command. It chooses active starter bot personas for the round, runs them with the configured concurrency caps, appends a single swarm-round summary into the sprint YAML, and writes a structured execution log into `.heron/logs/agents/`.
 
 Task packets are now supported:
 - `new-task-packet`, `list-task-packets`, `show-task-packet`, and `attach-task-packet` manage Hermes-style task bricks
 - when a sprint carries a `Task packet:` note, candidate workspaces are staged in `vacuum` mode from the packet's declared seed files, references, edit scope, and verification contract instead of a broad repo copy
+
+Medium benchmark projects are now supported:
+- `show-benchmark-project` previews a multi-task benchmark manifest with evidence-based lead/support assignments
+- `bootstrap-benchmark-project` materializes generated task packets plus one active sprint per task under `.heron/sprints/active/`
+- the seeded example lives at `.heron/benchmarks/projects/medium-foundation.json`
 
 Benchmarking is now available through `.heron/tools/benchmark.cjs`. It creates temporary benchmark sprints, runs real bot executions on exact-scored coding tasks, and writes JSON/Markdown reports under `.heron/benchmarks/reports/`.
 

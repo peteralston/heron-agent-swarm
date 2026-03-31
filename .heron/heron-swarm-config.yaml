@@ -19,27 +19,69 @@ spec_sections:
   - section: "## Sage Grading Weights"
     description: Assign task-specific importance to quality, originality, craft, and functionality.
   - section: "## Reference Guidelines"
-    description: Point to the relevant domain best-practice markdown documents and persona files.
+    description: Point to the relevant domain best-practice markdown documents and bot persona files.
 
 swarm_personalities:
   - agent: The Minimalist
     focus: Code legibility, smaller dependency surfaces, and shortest-path implementation.
     roster_status: starter
+    benchmark_fit: specialist
+    preferred_modes: [polish]
+    benchmark_priority: active
   - agent: The Architect
     focus: Scalable boundaries, modularity, and future-proof integration.
     roster_status: starter
+    benchmark_fit: provisional
+    preferred_modes: [mvp, polish]
+    benchmark_priority: active
   - agent: The Pragmatist
     focus: Defensive error handling and stable feature delivery.
     roster_status: starter
+    benchmark_fit: specialist
+    preferred_modes: [mvp, polish]
+    benchmark_priority: active
   - agent: The Maverick
     focus: Creative, non-obvious approaches to technical bottlenecks.
     roster_status: starter
+    benchmark_fit: emerging
+    preferred_modes: [mvp, polish]
+    benchmark_priority: active
   - agent: The Empathetic
     focus: Operator experience, documentation quality, and API ergonomics.
     roster_status: starter
+    benchmark_fit: emerging
+    preferred_modes: [polish, negative]
+    benchmark_priority: active
   - agent: The Formalist
     focus: Strong type discipline and correctness-driven design.
     roster_status: bench
+    benchmark_fit: demoted
+    preferred_modes: [mvp, polish]
+    benchmark_priority: later
+  - agent: The Operator
+    focus: Runtime behavior, failure handling, and observability.
+    roster_status: starter
+    benchmark_fit: emerging
+    preferred_modes: [polish, mvp]
+    benchmark_priority: active
+  - agent: The Radical
+    focus: Reframing problems and breaking local maxima.
+    roster_status: bench
+    benchmark_fit: unknown
+    preferred_modes: [mvp]
+    benchmark_priority: later
+  - agent: The Mechanist
+    focus: Explicit state, visible machinery, and deterministic behavior.
+    roster_status: bench
+    benchmark_fit: unknown
+    preferred_modes: [mvp, polish]
+    benchmark_priority: later
+  - agent: The Synthesist
+    focus: Reconciling competing virtues into coherent solutions.
+    roster_status: bench
+    benchmark_fit: unknown
+    preferred_modes: [polish]
+    benchmark_priority: later
 
 the_sage:
   model: qwen-27b-moe

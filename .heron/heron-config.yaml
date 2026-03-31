@@ -37,16 +37,17 @@ sprint_guardrails:
 context_planning:
   optimization_mode: aggressive
   local_vram_budget_gb: 96
-  target_active_bots: 2
+  target_active_bots: 1
   context_backoff_per_extra_bot: 1024
   anxiety_threshold_ratio: 0.72
 
 runtime_orchestration:
-  bot_launch_concurrency: 2
+  bot_launch_concurrency: 1
   manager_concurrency: 1
   sage_concurrency: 1
   critic_concurrency: 1
-  max_parallel_sessions: 2
+  max_parallel_sessions: 1
+  local_heavy_shared_endpoint_cap: 7
 
 task_swarming:
   session_mode: mvp
@@ -155,39 +156,111 @@ swarm:
     focus: code legibility and dependency reduction
     roster_status: starter
     model_alias: qwen-bot-local
+    benchmark_fit: specialist
+    preferred_modes:
+      - polish
+    benchmark_priority: active
+    operator_note: Strong incumbent-preserving polish specialist. Avoid broad MVP or boundary-hardening assignments unless revalidated.
   - name: The Architect
     path: .heron/personas/architect.md
     color: "#fede5d"
     focus: modularity and long-term evolution
     roster_status: starter
     model_alias: qwen-bot-local
+    benchmark_fit: provisional
+    preferred_modes:
+      - mvp
+      - polish
+    benchmark_priority: active
+    operator_note: Promising structure-sensitive MVP persona. Best on parser/interface tasks; still weak on small negative-case algorithms and polish follow-through.
   - name: The Pragmatist
     path: .heron/personas/pragmatist.md
     color: "#ff6e96"
     focus: resilience and stable delivery
     roster_status: starter
     model_alias: qwen-bot-local
+    benchmark_fit: specialist
+    preferred_modes:
+      - mvp
+      - polish
+    benchmark_priority: active
+    operator_note: Strong practical MVP/polish generalist. Good default lead for medium task bricks unless a more specialized fit is obvious.
   - name: The Maverick
     path: .heron/personas/maverick.md
     color: "#ff9e64"
     focus: non-linear solutions and technical leverage
     roster_status: starter
     model_alias: qwen-bot-local
+    benchmark_fit: emerging
+    preferred_modes:
+      - mvp
+      - polish
+    benchmark_priority: active
+    operator_note: Strong exploratory MVP fit on selective task families and a viable bounded-reframing polish lane. Use when reframing may unlock a better solution, not for strict contract-negative cases.
   - name: The Empathetic
     path: .heron/personas/empathetic.md
     color: "#7edbff"
     focus: human-centered UX and API ergonomics
     roster_status: starter
     model_alias: qwen-bot-local
+    benchmark_fit: emerging
+    preferred_modes:
+      - polish
+      - negative
+    benchmark_priority: active
+    operator_note: Strong polish and caller-facing clarity fit. Use for API ergonomics and error-shape clarity; avoid boundary-heavy MVP state machines.
   - name: The Formalist
     path: .heron/personas/formalist.md
     color: "#a9ff7e"
     focus: type-safety and provable correctness
-    roster_status: starter
+    roster_status: bench
     model_alias: qwen-bot-local
+    benchmark_fit: demoted
+    preferred_modes:
+      - mvp
+      - polish
+    benchmark_priority: later
+    operator_note: Demoted after repeated hidden correctness misses and weak comparative evidence against Architect, Pragmatist, Maverick, and Empathetic.
   - name: The Operator
     path: .heron/personas/operator.md
     color: "#d6d6d6"
     focus: runtime behavior, failure handling, and observability
     roster_status: starter
     model_alias: qwen-bot-local
+    benchmark_fit: emerging
+    preferred_modes:
+      - polish
+      - mvp
+    benchmark_priority: active
+    operator_note: Proven narrow polish fit for runtime/failure-handling tasks. Continue MVP tuning on validation-heavy tasks.
+  - name: The Radical
+    path: .heron/personas/radical.md
+    color: "#ff5a5a"
+    focus: reframing problems and breaking local maxima
+    roster_status: bench
+    model_alias: qwen-bot-local
+    benchmark_fit: unknown
+    preferred_modes:
+      - mvp
+    benchmark_priority: later
+  - name: The Mechanist
+    path: .heron/personas/mechanist.md
+    color: "#5ac8fa"
+    focus: explicit state, visible machinery, and deterministic behavior
+    roster_status: bench
+    model_alias: qwen-bot-local
+    benchmark_fit: unknown
+    preferred_modes:
+      - mvp
+      - polish
+    benchmark_priority: later
+  - name: The Synthesist
+    path: .heron/personas/synthesist.md
+    color: "#ffd166"
+    focus: reconciling competing virtues into coherent solutions
+    roster_status: bench
+    model_alias: qwen-bot-local
+    benchmark_fit: unknown
+    preferred_modes:
+      - polish
+    benchmark_priority: later

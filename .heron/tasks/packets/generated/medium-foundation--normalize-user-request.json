@@ -1,0 +1,45 @@
+{
+  "id": "MEDIUM_FOUNDATION__NORMALIZE_USER_REQUEST",
+  "title": "Normalize create-user requests predictably",
+  "module": "API",
+  "feature": "InputNormalization",
+  "priority": 1,
+  "status": "active",
+  "complexity": "medium",
+  "functional_retries": 2,
+  "polish_passes": 1,
+  "sprint_iterations": 24,
+  "depends_on": [],
+  "workspace_mode": "vacuum",
+  "goal": "Implement a predictable normalizer for create-user input that returns the documented { ok, value, errors } shape and rejects malformed top-level input cleanly.",
+  "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+  "edit_scope": [
+    ".heron/benchmarks/tasks/normalize-user-request/solution.cjs"
+  ],
+  "reference_files": [
+    ".heron/benchmarks/tasks/normalize-user-request/starter.cjs",
+    ".heron/benchmarks/tasks/normalize-user-request/test.cjs",
+    ".heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs"
+  ],
+  "workspace_seed_files": [
+    "package.json"
+  ],
+  "acceptance_checks": [
+    "Valid inputs normalize into the documented value shape.",
+    "Malformed top-level input is rejected without throwing.",
+    "Verification commands pass cleanly."
+  ],
+  "verification_commands": [
+    "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\""
+  ],
+  "integration_contracts": [
+    "Preserve the public normalizeCreateUserRequest(input) API and the { ok, value, errors } result contract."
+  ],
+  "notes": "A good winner should be robust at the boundary without turning the normalizer into a framework.",
+  "task_tags": [
+    "validation",
+    "api",
+    "failure-handling",
+    "clarity"
+  ]
+}

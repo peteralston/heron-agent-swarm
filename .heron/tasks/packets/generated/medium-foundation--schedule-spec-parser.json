@@ -1,0 +1,44 @@
+{
+  "id": "MEDIUM_FOUNDATION__SCHEDULE_SPEC_PARSER",
+  "title": "Parse schedule specs into normalized schedule entries",
+  "module": "PARSER",
+  "feature": "ScheduleSpecParsing",
+  "priority": 3,
+  "status": "active",
+  "complexity": "medium",
+  "functional_retries": 2,
+  "polish_passes": 1,
+  "sprint_iterations": 24,
+  "depends_on": [],
+  "workspace_mode": "vacuum",
+  "goal": "Parse schedule specs like mon-fri@09:00-17:00 into normalized { days, start, end } objects, expanding day ranges and rejecting invalid days and time ranges.",
+  "target_file": ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs",
+  "edit_scope": [
+    ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs"
+  ],
+  "reference_files": [
+    ".heron/benchmarks/tasks/schedule-spec-parser/starter.cjs",
+    ".heron/benchmarks/tasks/schedule-spec-parser/test.cjs"
+  ],
+  "workspace_seed_files": [
+    "package.json"
+  ],
+  "acceptance_checks": [
+    "Valid specs parse into normalized ordered day entries.",
+    "Invalid day tokens and invalid time ranges throw helpful errors.",
+    "Verification command exits successfully."
+  ],
+  "verification_commands": [
+    "node .heron/benchmarks/tasks/schedule-spec-parser/test.cjs"
+  ],
+  "integration_contracts": [
+    "Preserve the parseScheduleSpec(spec) API and its normalized array return shape."
+  ],
+  "notes": "This task should reward clear internal seams without bloating a small parser.",
+  "task_tags": [
+    "parser",
+    "structure",
+    "validation",
+    "modularity"
+  ]
+}

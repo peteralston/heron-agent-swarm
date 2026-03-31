@@ -1,0 +1,54 @@
+---
+sprint_id: medium-foundation--workflow-ticket-machine
+title: Implement the workflow ticket state machine
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Operator
+  - The Architect
+sage:
+  status: queued
+  current_focus: initial-acceptance-review
+  weighted_total: 0
+  summary: pending
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: idle
+  mode: pending
+  winner: pending
+  rounds: 0
+  winner_weighted: 0
+  sage_status: queued
+  sage_weighted_total: 0
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - pending
+winning_candidate: The Pragmatist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pending
+notes:
+  - Project benchmark: medium-foundation
+  - Task slug: workflow-ticket-machine
+  - Task tags: workflow, state-machine, runtime, boundary
+  - Task packet: .heron/tasks/packets/generated/medium-foundation--workflow-ticket-machine.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs
+  - Verification command: bash -lc "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs && node .heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs"
+  - Integration contract: Preserve the advanceTicket(state, action) API and keep returned state/history stable for downstream callers.
+  - Medium benchmark objective: Implement assign, start, block, resume, complete, and cancel transitions with immutable updates and clear invalid-transition failures.

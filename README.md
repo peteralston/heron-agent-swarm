@@ -9,7 +9,7 @@ Heron now uses a clearer role split:
 - `Heron`: flagship planner and escalation authority that emits task contracts with explicit MVP scope, non-goals, acceptance checks, and mode expectations
 - `Sage`: objective rubric judge that verifies contract compliance, acceptance checks, regressions, and explicit design-principle scores
 - `the Critic`: taste and experience reviewer for screenshots, interaction feel, and mode-fit on user-facing work
-- `Swarm`: execution layer of isolated worker personas competing against the same contract
+- `Swarm`: execution layer of isolated worker bot personas competing against the same contract
 
 The governing rule is that review comments should map to one of:
 
@@ -59,6 +59,8 @@ There is now a direct launcher at [`heron`](/home/pete/heron/heron). From the re
 ./heron task list
 ./heron task show heron-swarm-task-bricks
 ./heron task attach .heron/tasks/packets/heron-swarm-task-bricks.json sample-project-brief-sprint-v2
+./heron task show-project .heron/benchmarks/projects/medium-foundation.json
+./heron task benchmark-project .heron/benchmarks/projects/medium-foundation.json
 ./heron run swarm sample-project-brief-sprint-v2
 
 npm run heron:doctor
@@ -97,6 +99,8 @@ npm run heron:import-pi-session -- .heron/pi_sessions/example.jsonl "The Minimal
 npm run heron:run-manager -- sample-project-brief-sprint-v2
 npm run heron:run-pi-bot -- "The Minimalist" sample-project-brief-sprint-v2
 npm run heron:run-swarm -- sample-project-brief-sprint-v2
+npm run heron:show-benchmark-project -- .heron/benchmarks/projects/medium-foundation.json
+npm run heron:benchmark-project -- .heron/benchmarks/projects/medium-foundation.json
 npm run heron:benchmark -- "The Minimalist"
 npm run heron:shell-snippet
 npm run heron:handoff-summary -- sample-project-brief-sprint-v2
@@ -118,7 +122,8 @@ npm run heron:verify
 
 ## Layout
 
-- `.heron/`: system configuration, personas, memory, sprint templates, and local tools
+- `.heron/`: system configuration, bot personas, memory, sprint templates, and local tools
+- `.heron/benchmarks/projects/`: medium benchmark-project manifests that decompose into task-brick sprints
 - `tui/`: Ink-based operator dashboard for the active swarm
 - `playwright_mcp_server/`: shared review runtime used by Sage today and positioned to supply artifacts and interaction checks for Critic-style review
 
@@ -167,7 +172,7 @@ Role assignments live in [`.heron/heron-config.yaml`](/home/pete/heron/.heron/he
 - `sage`
 - `critic`
 - `swarm_defaults`
-- individual swarm personas
+- individual swarm bot personas
 
 ## Context Tuning
 
@@ -222,6 +227,7 @@ Use:
 ```bash
 npm run heron:benchmark -- "The Minimalist"
 npm run heron:benchmark -- --matrix "The Minimalist"
+npm run heron:benchmark:endpoint -- --alias qwen-bot-local --concurrency 1,2,4,8
 ```
 
 Reports are written under [`.heron/benchmarks/reports`](/home/pete/heron/.heron/benchmarks/reports).
@@ -237,6 +243,14 @@ You can narrow the run with:
 ```bash
 npm run heron:benchmark -- --matrix "The Minimalist" --task merge-intervals --profiles swarm_single,swarm_core7
 ```
+
+To measure raw vLLM batching without Heron or Pi overhead, use:
+
+```bash
+npm run heron:benchmark:endpoint -- --alias qwen-bot-local --concurrency 1,2,4,8 --requests 8
+```
+
+That benchmark hits the model endpoint directly and records success rate, latency percentiles, and throughput for each concurrency level.
 
 The Critic now defaults to `openai-critic-lite`, a lower-cost remote reviewer alias backed by `gpt-5-mini`, while keeping `openai-flagship` as the fallback path.
 
@@ -291,7 +305,7 @@ npm run heron:run-swarm -- sample-project-brief-sprint-v2
 ```
 
 It:
-- selects starter personas for the round using lead/support ordering
+- selects starter bot personas for the round using lead/support ordering
 - respects `target_active_bots`, `bot_launch_concurrency`, and `max_parallel_sessions`
 - runs multiple Pi bot sessions
 - records a coherent swarm round summary back into the sprint YAML

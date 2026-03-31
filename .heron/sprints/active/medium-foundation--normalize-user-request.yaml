@@ -1,0 +1,54 @@
+---
+sprint_id: medium-foundation--normalize-user-request
+title: Normalize create-user requests predictably
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Operator
+  - The Empathetic
+sage:
+  status: queued
+  current_focus: initial-acceptance-review
+  weighted_total: 0
+  summary: pending
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: idle
+  mode: pending
+  winner: pending
+  rounds: 0
+  winner_weighted: 0
+  sage_status: queued
+  sage_weighted_total: 0
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - pending
+winning_candidate: The Pragmatist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pending
+notes:
+  - Project benchmark: medium-foundation
+  - Task slug: normalize-user-request
+  - Task tags: validation, api, failure-handling, clarity
+  - Task packet: .heron/tasks/packets/generated/medium-foundation--normalize-user-request.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/normalize-user-request/solution.cjs
+  - Verification command: bash -lc "node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs"
+  - Integration contract: Preserve the public normalizeCreateUserRequest(input) API and the { ok, value, errors } result contract.
+  - Medium benchmark objective: Implement a predictable normalizer for create-user input that returns the documented { ok, value, errors } shape and rejects malformed top-level input cleanly.

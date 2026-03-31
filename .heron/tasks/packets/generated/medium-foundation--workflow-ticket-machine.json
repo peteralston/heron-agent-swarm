@@ -1,0 +1,45 @@
+{
+  "id": "MEDIUM_FOUNDATION__WORKFLOW_TICKET_MACHINE",
+  "title": "Implement the workflow ticket state machine",
+  "module": "CORE",
+  "feature": "WorkflowStateMachine",
+  "priority": 2,
+  "status": "active",
+  "complexity": "medium",
+  "functional_retries": 2,
+  "polish_passes": 1,
+  "sprint_iterations": 24,
+  "depends_on": [],
+  "workspace_mode": "vacuum",
+  "goal": "Implement assign, start, block, resume, complete, and cancel transitions with immutable updates and clear invalid-transition failures.",
+  "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+  "edit_scope": [
+    ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs"
+  ],
+  "reference_files": [
+    ".heron/benchmarks/tasks/workflow-ticket-machine/starter.cjs",
+    ".heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+    ".heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs"
+  ],
+  "workspace_seed_files": [
+    "package.json"
+  ],
+  "acceptance_checks": [
+    "Expected transitions succeed with immutable state updates.",
+    "Unsupported transitions fail clearly.",
+    "Boundary checks stay narrow to the declared state machine."
+  ],
+  "verification_commands": [
+    "bash -lc \"node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs && node .heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs\""
+  ],
+  "integration_contracts": [
+    "Preserve the advanceTicket(state, action) API and keep returned state/history stable for downstream callers."
+  ],
+  "notes": "This task rewards reliable transition logic and boundary discipline rather than creative rewrites.",
+  "task_tags": [
+    "workflow",
+    "state-machine",
+    "runtime",
+    "boundary"
+  ]
+}
