@@ -12,8 +12,19 @@ pi_agent_rust/target/
 .heron/pi_sessions/
 .heron/logs/
 
+# Local memory/training data
+.heron/memory/training/
+.heron/memory/honcho/personas/
+.heron/memory/honcho/sage_benchmark_patterns.json
+
 # Generated benchmark outputs
 .heron/benchmarks/reports/
+.heron/benchmarks/artifacts/
+.heron/specs/contracts/bench-*.md
+.heron/specs/contracts/medium-foundation--*.md
+.heron/sprints/active/bench-*.yaml
+.heron/sprints/active/medium-foundation--*.yaml
+.heron/tasks/packets/generated/
 
 # Local state churn
 .heron/state/active-sprint.txt

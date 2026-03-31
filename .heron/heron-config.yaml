@@ -14,10 +14,10 @@ auth:
     provider: openai-codex
     env_var: OPENAI_API_KEY
     auth_mode: oauth_token_store
-    token_store_path: /home/pete/.hermes/auth.json
+    token_store_path: ~/.hermes/auth.json
     token_provider: openai-codex
     token_origin: hermes
-    profile_path: /home/pete/.openclaw/openclaw.json
+    profile_path: ~/.openclaw/openclaw.json
     profile_name: openai-codex:default
     oauth_model: gpt-5.4
     guidance: Reuse the local Hermes OpenAI OAuth token store for flagship ChatGPT-style auth, or switch back to OPENAI_API_KEY if needed.

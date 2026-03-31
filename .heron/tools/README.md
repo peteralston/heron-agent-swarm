@@ -1,134 +1,133 @@
 # Heron Tools
 
-Primary CLI:
+This is the current operator-facing CLI layer for the evolved Heron system.
+
+## Daily Commands
 
 ```bash
 ./heron help
-./heron auth status
-./heron auth use-hermes
-./heron auth use-openclaw
-./heron auth use-api-key
-./heron run manager
-./heron knowledge status
-./heron help sprint
 ./heron /status
-./heron models list
-./heron context status
 ./heron sprint show
+./heron auth status
+./heron models roles
+./heron context status
+./heron reasoning status
+./heron concurrency status
 ./heron shell-snippet
-node .heron/tools/heron.js doctor
-node .heron/tools/heron.js status
-node .heron/tools/heron.js auth-status
-node .heron/tools/heron.js auth-use-hermes
-node .heron/tools/heron.js auth-use-openclaw
-node .heron/tools/heron.js auth-use-api-key
-node .heron/tools/heron.js knowledge-status
-node .heron/tools/heron.js list-models
-node .heron/tools/heron.js role-models
-node .heron/tools/heron.js show-model qwen-bot-local
-node .heron/tools/heron.js context-status
-node .heron/tools/heron.js reasoning-status
-node .heron/tools/heron.js concurrency-status
-node .heron/tools/heron.js set-role-context manager 48000
-node .heron/tools/heron.js set-knowledge-default postgres-local
-node .heron/tools/heron.js set-role-knowledge sage postgres-local
-node .heron/tools/heron.js set-role-thinking manager high
-node .heron/tools/heron.js set-role-temperature sage 0.1
-node .heron/tools/heron.js set-role-context sage 24576
-node .heron/tools/heron.js set-role-context swarm-default 12288
-node .heron/tools/heron.js set-context-policy conservative
-node .heron/tools/heron.js set-vram-budget 80
-node .heron/tools/heron.js set-target-active-bots 4
-node .heron/tools/heron.js set-bot-concurrency 2
-node .heron/tools/heron.js set-max-parallel-sessions 4
-node .heron/tools/heron.js manager-runtime
-node .heron/tools/heron.js sage-runtime
-node .heron/tools/heron.js set-role-model manager openai-flagship
-node .heron/tools/heron.js set-role-model sage qwen-judge-local
-node .heron/tools/heron.js set-role-model "agent:The Minimalist" qwen-bot-local
-node .heron/tools/heron.js new-brief checkout-redesign
-node .heron/tools/heron.js new-contract auth-hardening
-node .heron/tools/heron.js emit-contract bootstrap-heron-v2
-node .heron/tools/heron.js emit-pi-handoff "The Minimalist" bootstrap-heron-v2
-node .heron/tools/heron.js import-pi-session .heron/pi_sessions/example.jsonl "The Minimalist" bootstrap-heron-v2
-node .heron/tools/heron.js run-manager bootstrap-heron-v2
-node .heron/tools/heron.js new-task-packet heron-swarm-task-bricks
-node .heron/tools/heron.js list-task-packets
-node .heron/tools/heron.js show-task-packet heron-swarm-task-bricks
-node .heron/tools/heron.js attach-task-packet .heron/tasks/packets/heron-swarm-task-bricks.json bootstrap-heron-v2
-node .heron/tools/heron.js show-benchmark-project .heron/benchmarks/projects/medium-foundation.json
-node .heron/tools/heron.js bootstrap-benchmark-project .heron/benchmarks/projects/medium-foundation.json
-node .heron/tools/heron.js run-pi-bot "The Minimalist" bootstrap-heron-v2
-node .heron/tools/heron.js run-swarm bootstrap-heron-v2
-node .heron/tools/benchmark.cjs "The Minimalist"
-node .heron/tools/heron.js shell-snippet
-node .heron/tools/heron.js handoff-summary bootstrap-heron-v2
-node .heron/tools/heron.js bootstrap-sprint .heron/specs/briefs/sample-project-brief.md bootstrap-heron-v2
-node .heron/tools/heron.js list-sprints
-node .heron/tools/heron.js show-sprint bootstrap-heron-v2
-node .heron/tools/heron.js activate-sprint bootstrap-heron-v2
-node .heron/tools/heron.js set-sprint-status polish bootstrap-heron-v2
-node .heron/tools/heron.js set-sprint-check playwright pass bootstrap-heron-v2
-node .heron/tools/heron.js set-sprint-winner "The Architect" bootstrap-heron-v2
-node .heron/tools/heron.js close-sprint bootstrap-heron-v2
-node .heron/tools/heron.js handoff-sprint bootstrap-heron-v3 bootstrap-heron-v2
-node .heron/tools/heron.js roster list
 ```
 
-Repository verification:
+Repository checks:
 
 ```bash
+npm run heron:doctor
 npm run heron:verify
 ```
 
-Roster management commands:
+## Runtime Commands
 
 ```bash
-node .heron/tools/roster.js list
-node .heron/tools/roster.js start "The Formalist"
-node .heron/tools/roster.js bench "The Maverick"
-node .heron/tools/roster.js create "The Analyst" analyst "#8fd3ff" starter "evidence gathering and synthesis"
+./heron run manager
+./heron run swarm sample-project-brief-sprint-v2
+./heron run sage
+./heron run bot "The Pragmatist" sample-project-brief-sprint-v2
 ```
 
-The tool updates both YAML config files and creates a bot persona markdown file when using `create`.
+Current runtime shape:
 
-Model aliases from `.heron/models.yaml` are resolved at runtime. `run-pi-bot` passes `location` through to Pi, and `openai-compatible` aliases are written into project-local `.pi/models.json` overrides so custom endpoints can be launched through Pi without hand-editing Pi config. `run-sage` uses the same resolver and exports the resolved Sage runtime into the MCP process environment so the judge layer can report which alias, provider, model, endpoint, and context budget it is running under.
+- `manager` uses the flagship alias and can authenticate via API key or OAuth token store
+- `bot` and `swarm` primarily target local OpenAI-compatible models through `pi`
+- `sage` uses the current `playwright_mcp_server` runtime even though Sage now handles much more than browser work
 
-`run-sage-review` now has two modes:
-- code-task review when a sprint exposes `Target file:` and `Verification command:` notes
-- workspace review for project sprints, which grades `heron:doctor`, `heron:typecheck`, and contract presence
+## Models, Auth, Context
 
-Context tuning is exposed directly in the CLI. Effective context is derived from:
-- requested role context in `.heron/heron-config.yaml`
-- model capabilities in `.heron/models.yaml`
-- local pressure policy in `context_planning`
+```bash
+./heron models list
+./heron models show qwen-bot-local
+./heron models roles
+./heron auth use-hermes
+./heron auth use-openclaw
+./heron auth use-api-key
+./heron context status
+./heron context set-role manager 48000
+./heron reasoning set-thinking sage xhigh
+./heron reasoning set-temperature swarm-default 0.2
+./heron concurrency set-bots 2
+./heron concurrency set-max-sessions 4
+```
 
-Reasoning and concurrency are also exposed directly:
-- `set-role-thinking` updates the live Pi `--thinking` level used by bot runs
-- `set-role-temperature` records role temperature policy for runtime metadata and future backend-specific launchers
-- `set-bot-concurrency` and `set-max-parallel-sessions` define orchestration limits for the swarm control plane
+Model aliases are defined in [`.heron/models.yaml`](../models.yaml). Runtime resolution currently supports:
 
-`run-swarm` is the first real multi-bot execution command. It chooses active starter bot personas for the round, runs them with the configured concurrency caps, appends a single swarm-round summary into the sprint YAML, and writes a structured execution log into `.heron/logs/agents/`.
+- local OpenAI-compatible endpoints for Qwen swarm and Sage roles
+- OpenAI flagship access through OAuth token-store or API-key auth
+- project-local `.pi/models.json` materialization for custom endpoint aliases
 
-Task packets are now supported:
-- `new-task-packet`, `list-task-packets`, `show-task-packet`, and `attach-task-packet` manage Hermes-style task bricks
-- when a sprint carries a `Task packet:` note, candidate workspaces are staged in `vacuum` mode from the packet's declared seed files, references, edit scope, and verification contract instead of a broad repo copy
+## Sprint And Task Commands
 
-Medium benchmark projects are now supported:
-- `show-benchmark-project` previews a multi-task benchmark manifest with evidence-based lead/support assignments
-- `bootstrap-benchmark-project` materializes generated task packets plus one active sprint per task under `.heron/sprints/active/`
-- the seeded example lives at `.heron/benchmarks/projects/medium-foundation.json`
+```bash
+./heron sprint list
+./heron sprint show
+./heron sprint activate sample-project-brief-sprint-v2
+./heron task list
+./heron task show heron-swarm-task-bricks
+./heron task attach .heron/tasks/packets/heron-swarm-task-bricks.json sample-project-brief-sprint-v2
+./heron task show-project .heron/benchmarks/projects/medium-foundation.json
+./heron task benchmark-project .heron/benchmarks/projects/medium-foundation.json
+```
 
-Benchmarking is now available through `.heron/tools/benchmark.cjs`. It creates temporary benchmark sprints, runs real bot executions on exact-scored coding tasks, and writes JSON/Markdown reports under `.heron/benchmarks/reports/`.
+Task packets are now the preferred execution unit. When present, Heron stages a vacuum workspace for the task instead of copying the broad repo.
 
-Flagship auth is now explicit and can use either API keys or local OAuth token stores:
-- `auth-status` reports whether the configured flagship auth source is ready
-- `auth-use-hermes` points Heron at `~/.hermes/auth.json`
-- `auth-use-openclaw` points Heron at the OpenClaw OAuth profile plus the local token store
-- `auth-use-api-key` switches Heron back to `OPENAI_API_KEY`
-- `run-manager` materializes a Pi-compatible auth file under `.heron/runtime/pi/manager` and launches the flagship manager with the resolved runtime
+Medium benchmark projects are the current integration bridge between isolated persona tuning and real multi-task Heron execution.
 
-Knowledge providers are now explicit:
-- `knowledge-status` reports the default provider and role routing
-- `set-knowledge-default` and `set-role-knowledge` let you switch between `paperlantern-code` and `postgres-local`
-- the local fallback scaffold lives under `.heron/mcp/` and `.heron/knowledge/`
+## Benchmark Commands
+
+```bash
+npm run heron:benchmark -- "The Minimalist"
+npm run heron:benchmark -- --matrix "The Minimalist"
+npm run heron:benchmark:endpoint -- --alias qwen-bot-local --concurrency 1,2,4,8
+npm run heron:persona-pack -- operator_core
+```
+
+There are now three benchmark layers:
+
+- direct exact-scoring task benchmarks
+- architecture-level swarm matrix benchmarks
+- persona-pack benchmarks split into `mvp`, `polish`, and `negative`
+
+Persona-pack runs now:
+
+- use direct file editing in isolated workspaces
+- retrieve persona and Sage memories
+- store distilled benchmark memories
+- capture labeled training records into the local SQLite training store
+
+## Roster Commands
+
+```bash
+./heron roster list
+./heron roster start "The Maverick"
+./heron roster bench "The Formalist"
+./heron roster create "The Analyst" analyst "#8fd3ff" starter "evidence gathering and synthesis"
+```
+
+Roster state is backed by:
+
+- `roster_status`
+- `benchmark_fit`
+- `preferred_modes`
+- `benchmark_priority`
+- `operator_note`
+
+See [`.heron/ROSTER.md`](../ROSTER.md) for the current evidence-backed intent.
+
+## Memory And Training
+
+The CLI now feeds two long-term stores:
+
+- Honcho-style role memory under [`.heron/memory/honcho`](../memory/honcho)
+- a local training database at `.heron/memory/training/persona_training.sqlite`
+
+The intended future workflow is:
+
+1. benchmark and medium-project runs generate verified outcomes
+2. successful combinations are stored with prompt, model, Sage, and timing metadata
+3. those records are later exported into fine-tuning datasets for Qwen 3.5 27B and larger Nemotron harness work

@@ -923,6 +923,23 @@ function explicitPersonaListsForSprint(sprintContent) {
   };
 }
 
+function explicitPersonaCountForSprint(sprintContent) {
+  const { leads, supports } = explicitPersonaListsForSprint(sprintContent);
+  return [...leads, ...supports].filter(Boolean).filter((name, index, array) => array.indexOf(name) === index).length;
+}
+
+function explicitPhasePersonasForSprint(sprintContent, phaseName) {
+  const { leads, supports } = explicitPersonaListsForSprint(sprintContent);
+  const ordered = [...leads, ...supports]
+    .filter(Boolean)
+    .filter((name, index, array) => array.indexOf(name) === index)
+    .filter((name) => {
+      const entry = findPersonaEntry(name);
+      return entry && entry.rosterStatus !== "bench" && (entry.preferredModes.length === 0 || entry.preferredModes.includes(phaseName));
+    });
+  return ordered;
+}
+
 function scoredPersonasForTask(taskPacket, sprintContent, phaseName) {
   const descriptor = taskPacketDescriptor(taskPacket, sprintContent);
   const { leads, supports } = explicitPersonaListsForSprint(sprintContent);
@@ -2082,10 +2099,10 @@ function useHermesAuth() {
   configureFlagshipAuth({
     provider: "openai-codex",
     auth_mode: "oauth_token_store",
-    token_store_path: "/home/pete/.hermes/auth.json",
+    token_store_path: "~/.hermes/auth.json",
     token_provider: "openai-codex",
     token_origin: "hermes",
-    profile_path: "/home/pete/.openclaw/openclaw.json",
+    profile_path: "~/.openclaw/openclaw.json",
     profile_name: "openai-codex:default",
     guidance: "Reuse the local Hermes OpenAI OAuth token store for flagship ChatGPT-style auth, or switch back to OPENAI_API_KEY if needed.",
   });
@@ -2096,10 +2113,10 @@ function useOpenClawAuth() {
   configureFlagshipAuth({
     provider: "openai-codex",
     auth_mode: "oauth_token_store",
-    token_store_path: "/home/pete/.hermes/auth.json",
+    token_store_path: "~/.hermes/auth.json",
     token_provider: "openai-codex",
     token_origin: "openclaw",
-    profile_path: "/home/pete/.openclaw/openclaw.json",
+    profile_path: "~/.openclaw/openclaw.json",
     profile_name: "openai-codex:default",
     guidance: "Reuse the OpenClaw OAuth profile with the local OpenAI token store for flagship ChatGPT-style auth, or switch back to OPENAI_API_KEY if needed.",
   });
@@ -2110,10 +2127,10 @@ function useApiKeyAuth() {
   configureFlagshipAuth({
     provider: "openai",
     auth_mode: "api_key",
-    token_store_path: "/home/pete/.hermes/auth.json",
+    token_store_path: "~/.hermes/auth.json",
     token_provider: "openai-codex",
     token_origin: "api-key",
-    profile_path: "/home/pete/.openclaw/openclaw.json",
+    profile_path: "~/.openclaw/openclaw.json",
     profile_name: "openai-codex:default",
     guidance: "Use OPENAI_API_KEY for the Heron flagship manager, or switch back to Hermes/OpenClaw OAuth token-store auth if preferred.",
   });
@@ -2771,6 +2788,7 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
     ? "<think></think>\n\n"
     : "";
   const localStructuredOutputMode = runtime.modelConfig.provider === "openai-compatible" && Boolean(scope.mode);
+  const directWorkspaceEditMode = localStructuredOutputMode && scope.mode === "vacuum-task-packet";
   const isBenchmarkTask = sprintSlug.startsWith("bench-") || scope.targetFile.includes(".heron/benchmarks/tasks/");
   const benchmarkCarryForwardNotes = isBenchmarkTask
     ? listSectionValues(sprint, "notes").filter((note) => {
@@ -2798,7 +2816,7 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
     .filter(Boolean)
     .slice(0, 8)
     .join("\n");
-  const structuredOutputContractLines = localStructuredOutputMode
+  const structuredOutputContractLines = localStructuredOutputMode && !directWorkspaceEditMode
     ? [
         "",
         "## Local Output Contract",
@@ -2839,7 +2857,55 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
         ...workspaceSnapshot,
       ]
     : [];
-  const prompt = isBenchmarkTask && localStructuredOutputMode
+  const prompt = isBenchmarkTask && directWorkspaceEditMode
+    ? [
+        qwenThinkTagGuard,
+        `# Heron Task: ${sprintSlug} / ${personaName}`,
+        "",
+        `You are ${personaName}.`,
+        `You are operating inside the task workspace and must edit ${scope.targetFile} directly using the available tools.`,
+        "Do the work in the workspace, then stop with a short plain-text completion note.",
+        "",
+        "## Persona Guidance",
+        concisePersonaGuidance,
+        ...(modeOverlayLines.length > 0 ? ["", ...modeOverlayLines] : []),
+        "",
+        "## Task",
+        `- Sprint: ${sprintSlug}`,
+        `- Title: ${title}`,
+        `- Target file: ${scope.targetFile}`,
+        `- Verification command: ${verificationCommand || "none"}`,
+        "",
+        ...(benchmarkCarryForwardNotes.length > 0
+          ? [
+              "## Carry Forward Notes",
+              ...benchmarkCarryForwardNotes.map((note) => `- ${note}`),
+              "",
+            ]
+          : []),
+        "## Rules",
+        "- Edit only the target file unless the task packet explicitly requires another scoped file.",
+        "- Preserve the expected module export shape.",
+        "- Work directly; do not explain your plan.",
+        "- Do not paste the full file into your final answer.",
+        "- Do not narrate verification.",
+        ...(isPolishBenchmark
+          ? [
+              "- Treat the incumbent as the default winner.",
+              "- Repair only the exact failing behavior named in the carry-forward notes.",
+              "- Do not broaden accepted states, inputs, or transitions unless the repair target explicitly requires it.",
+            ]
+          : []),
+        "",
+        "## Completion Contract",
+        `- Make the edit directly in ${scope.targetFile}.`,
+        "- Your final answer should be one short sentence, not code.",
+        "",
+        "## Workspace Snapshot",
+        ...workspaceSnapshot,
+        "",
+      ].join("\n")
+    : isBenchmarkTask && localStructuredOutputMode
     ? [
         qwenThinkTagGuard,
         `# Heron Task: ${sprintSlug} / ${personaName}`,
@@ -3093,7 +3159,6 @@ function structuredOutputScopeForSprint(sprintContent, taskPacket) {
         ...(taskPacket.target_file ? [taskPacket.target_file] : []),
       ]),
       contextFiles: uniquePaths([
-        ...(Array.isArray(taskPacket.workspace_seed_files) ? taskPacket.workspace_seed_files : []),
         ...(Array.isArray(taskPacket.reference_files) ? taskPacket.reference_files : []),
         ...(Array.isArray(taskPacket.edit_scope) ? taskPacket.edit_scope : []),
         ...(taskPacket.target_file ? [taskPacket.target_file] : []),
@@ -3814,7 +3879,8 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
   const taskPacket = sprintTaskPacketForWorkspace(workingDir, sprintSlug);
   const structuredScope = structuredOutputScopeForSprint(sprintContent, taskPacket);
   const structuredOutputMode = runtime.modelConfig.provider === "openai-compatible" && Boolean(structuredScope.mode);
-  const toolsEnabled = !structuredOutputMode;
+  const directWorkspaceEditMode = structuredOutputMode && structuredScope.mode === "vacuum-task-packet";
+  const toolsEnabled = directWorkspaceEditMode || !structuredOutputMode;
   const result = await runPiCliPrompt({
     promptContent,
     runtime,
@@ -3823,11 +3889,14 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
     temperature,
     sessionDir,
     cwd: workingDir,
+    tools: directWorkspaceEditMode ? "read,edit,write,ls,find,grep" : "",
     disableTools: !toolsEnabled,
-    preferDirectOpenAICompatible: structuredOutputMode,
+    preferDirectOpenAICompatible: structuredOutputMode && !directWorkspaceEditMode,
   });
   const appliedOutput = structuredOutputMode
-    ? applyStructuredAssistantOutput(result.sessionPath, workingDir, structuredScope)
+    ? directWorkspaceEditMode
+      ? { files: structuredScope.editScope || [], summary: "" }
+      : applyStructuredAssistantOutput(result.sessionPath, workingDir, structuredScope)
     : { files: [], summary: "" };
 
   return {
@@ -4041,26 +4110,27 @@ function copyWorkspaceSnapshot(sourceDir, targetDir, promotion = false) {
   });
 }
 
-function copyTaskWorkspaceSnapshot(sourceDir, targetDir, taskPacket) {
+function copyTaskWorkspaceSnapshot(sourceDir, targetDir, sprintSlug, taskPacket, taskPacketPath = "") {
   fs.rmSync(targetDir, { recursive: true, force: true });
   fs.mkdirSync(targetDir, { recursive: true });
   const requiredRuntimeFiles = [
     "package.json",
     ".heron/heron-config.yaml",
     ".heron/models.yaml",
-    ".heron/state",
+    ".heron/state/active-sprint.txt",
     ".heron/mcp",
     ".heron/knowledge",
     ".heron/memory/honcho",
-    ".heron/sprints/active",
-    ".heron/specs/contracts",
+    `.heron/sprints/active/${sprintSlug}.yaml`,
     ".heron/personas",
     ".heron/specs/templates",
     ".heron/tools",
+    ".heron/runtime/pi/project-auth",
     "playwright_mcp_server",
     ".pi/models.json",
   ];
-  for (const relativePath of uniquePaths([...requiredRuntimeFiles, ...taskPacketWorkspaceFiles(taskPacket)])) {
+  const packetRelativePath = taskPacketPath ? normalizedRelativePath(sourceDir, taskPacketPath) : "";
+  for (const relativePath of uniquePaths([...requiredRuntimeFiles, packetRelativePath, ...taskPacketWorkspaceFiles(taskPacket)])) {
     copyRelativeFile(sourceDir, targetDir, relativePath);
   }
 }
@@ -4126,13 +4196,14 @@ function readCandidateSprint(workspaceDir, sprintSlug) {
 
 function stageCandidateWorkspaces(baseWorkspaceDir, sprintSlug, phaseName, phaseIndex, personas) {
   const rootSprintContent = readFile(sprintFilePath(sprintSlug));
-  const taskPacket = readTaskPacket(taskPacketPathFromSprintContent(rootSprintContent));
+  const packetPath = taskPacketPathFromSprintContent(rootSprintContent);
+  const taskPacket = readTaskPacket(packetPath);
   const scope = structuredOutputScopeForSprint(rootSprintContent, taskPacket);
   const staged = [];
   for (const personaName of personas) {
     const workspaceDir = candidateWorkspacePath(sprintSlug, phaseName, phaseIndex, personaName);
     if (taskPacket) {
-      copyTaskWorkspaceSnapshot(baseWorkspaceDir, workspaceDir, taskPacket);
+      copyTaskWorkspaceSnapshot(baseWorkspaceDir, workspaceDir, sprintSlug, taskPacket, packetPath);
     } else if (scope.mode === "target-file") {
       copyTargetFileWorkspaceSnapshot(baseWorkspaceDir, workspaceDir, sprintSlug, scope);
     } else {
@@ -4433,8 +4504,14 @@ async function runSwarm(optionalSprintSlug) {
     sprintContent = cleanedSprintContent;
   }
   const taskPacket = sprintTaskPacketForWorkspace(process.cwd(), sprintSlug);
-  const targetPersonaCount = numericValue(getContextPlanningValue("target_active_bots"), 3);
-  const mvpPersonas = selectedPersonasForTask(taskPacket, sprintContent, "mvp", targetPersonaCount);
+  const targetPersonaCount = Math.max(
+    numericValue(getContextPlanningValue("target_active_bots"), 3),
+    explicitPersonaCountForSprint(sprintContent)
+  );
+  const explicitMvpPersonas = explicitPhasePersonasForSprint(sprintContent, "mvp");
+  const mvpPersonas = explicitMvpPersonas.length > 0
+    ? explicitMvpPersonas
+    : selectedPersonasForTask(taskPacket, sprintContent, "mvp", targetPersonaCount);
   if (mvpPersonas.length === 0) {
     throw new Error("No starter personas available for swarm execution");
   }
@@ -4635,7 +4712,10 @@ async function runSwarm(optionalSprintSlug) {
   let finalWinner = mvpWinner;
   const shouldRunPolish = sessionMode === "default" || sessionMode === "high_polish" || sessionMode === "afterpolish";
   if (shouldRunPolish && (sessionMode === "afterpolish" || mvpWinner.review.status === "pass")) {
-    const polishPersonas = selectedPersonasForTask(taskPacket, sprintContent, "polish", targetPersonaCount, [mvpWinner.personaName]);
+    const explicitPolishPersonas = explicitPhasePersonasForSprint(sprintContent, "polish");
+    const polishPersonas = explicitPolishPersonas.length > 0
+      ? uniquePaths([mvpWinner.personaName, ...explicitPolishPersonas])
+      : selectedPersonasForTask(taskPacket, sprintContent, "polish", targetPersonaCount, [mvpWinner.personaName]);
     let branches = [{
       workspaceDir: sessionMode === "afterpolish" ? process.cwd() : mvpWinner.workspaceDir,
       bestScore: Number(mvpWinner.review.weightedTotal || 0),
