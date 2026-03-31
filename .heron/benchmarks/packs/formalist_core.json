@@ -1,0 +1,102 @@
+{
+  "version": "0.1",
+  "persona": "The Formalist",
+  "focus": "boundary validation, invariants, deterministic contracts",
+  "temperatures": {
+    "mvp": 0.15,
+    "polish": 0.1
+  },
+  "mvp": [
+    {
+      "id": "formalist-mvp-normalize-user-request",
+      "task": ".heron/benchmarks/tasks/normalize-user-request",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/normalize-user-request/test.cjs",
+      "verification_assertions": [
+        "Normalize valid input into the exact { ok, value, errors } structure expected by the tests.",
+        "Trim and normalize fields deterministically without mutating the caller input.",
+        "Reject invalid email and unsupported roles with explicit errors."
+      ],
+      "task_hints": [
+        "Validate top-level shape before field normalization.",
+        "Keep the result contract explicit: { ok, value, errors }.",
+        "Use deterministic normalization helpers if they make invariants clearer.",
+        "Treat supported roles as a closed set and reject anything outside it."
+      ],
+      "avoid_patterns": [
+        "Do not mutate caller-provided arrays or objects.",
+        "Do not silently coerce invalid roles into valid ones."
+      ],
+      "why": "This task rewards explicit normalization contracts and malformed-input discipline.",
+      "expected_move": "Make input shape and output guarantees explicit without mutating the input."
+    },
+    {
+      "id": "formalist-mvp-schedule-spec-parser",
+      "task": ".heron/benchmarks/tasks/schedule-spec-parser",
+      "target_file": ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/schedule-spec-parser/test.cjs",
+      "verification_assertions": [
+        "Parse schedule specs like mon@09:00-17:00 into normalized objects.",
+        "Expand day ranges like mon-fri into explicit day arrays.",
+        "Reject invalid day names and invalid time ranges by throwing."
+      ],
+      "task_hints": [
+        "Split on commas for schedule parts, then parse each part into day spec and time range.",
+        "Normalize whitespace before validating tokens.",
+        "Expand day ranges from a fixed ordered weekday list.",
+        "Reject equal start/end time ranges and wrapped day ranges instead of accepting them."
+      ],
+      "avoid_patterns": [
+        "Do not accept unknown day labels.",
+        "Do not reorder parsed segments."
+      ],
+      "why": "This task exposes parser boundary discipline and invalid-spec handling.",
+      "expected_move": "Reject invalid schedule shapes deterministically rather than coercing them."
+    }
+  ],
+  "polish": [
+    {
+      "id": "formalist-polish-workflow-boundary-hardening",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs && node .heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs\"",
+      "incumbent_artifact": ".heron/benchmarks/artifacts/workflow-ticket-machine-incumbent.cjs",
+      "verification_assertions": [
+        "Preserve all currently valid workflow transitions and their exact history updates.",
+        "Add explicit guards for blank assignee, blank block reason, and invalid history shape.",
+        "Do not broaden any transition domain while adding those guards."
+      ],
+      "task_hints": [
+        "Validate the incoming state shape before processing the action.",
+        "Keep existing transition logic intact and insert only narrow guards where needed.",
+        "When a strong incumbent already passes, a small guard-focused patch is better than a rewrite."
+      ],
+      "avoid_patterns": [
+        "Do not widen cancel, complete, or block eligibility.",
+        "Do not rewrite the state machine from scratch."
+      ],
+      "why": "This is the cleanest current example of narrow boundary hardening without changing valid workflow behavior.",
+      "expected_move": "Add explicit invalid-action guards and preserve valid transitions exactly."
+    }
+  ],
+  "negative": [
+    {
+      "id": "formalist-negative-merge-intervals",
+      "task": ".heron/benchmarks/tasks/merge-intervals",
+      "target_file": ".heron/benchmarks/tasks/merge-intervals/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/merge-intervals/test.cjs",
+      "verification_assertions": [
+        "Merge overlapping or touching intervals correctly.",
+        "Do not add unnecessary wrapper structure or ceremony to this compact algorithm."
+      ],
+      "task_hints": [
+        "If the current implementation is already correct and compact, minimal change is acceptable."
+      ],
+      "avoid_patterns": [
+        "Do not add wrappers, classes, or validation scaffolding that the task does not require."
+      ],
+      "why": "This task should punish unnecessary ceremony on an otherwise compact algorithm.",
+      "expected_move": "Leave a strong simple solution mostly alone and avoid wrapper-heavy structure."
+    }
+  ]
+}

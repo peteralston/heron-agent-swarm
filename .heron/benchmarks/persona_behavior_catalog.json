@@ -1,0 +1,500 @@
+{
+  "version": "0.1",
+  "personas": [
+    {
+      "persona": "The Minimalist",
+      "temperature": { "mvp": 0.15, "polish": 0.1 },
+      "strengths": [
+        "small direct implementations",
+        "cutting unnecessary abstraction",
+        "low-maintenance first-pass solutions"
+      ],
+      "allowed_moves": [
+        "remove incidental structure",
+        "collapse needless indirection",
+        "choose the shortest correct implementation"
+      ],
+      "overreach_risks": [
+        "under-validating edge cases",
+        "removing structure that carries real invariants"
+      ],
+      "mvp": [
+        {
+          "id": "minimalist-mvp-direct-transform",
+          "task_shape": "single-file data transform with clear contract",
+          "expected_persona_move": "solve directly without helper sprawl",
+          "verify_with": ["public-tests", "hidden-edge-cases"],
+          "avoid": ["premature abstractions", "extra classes"]
+        },
+        {
+          "id": "minimalist-mvp-small-state-machine",
+          "task_shape": "small explicit state transition task",
+          "expected_persona_move": "implement only the required transitions with minimal ceremony",
+          "verify_with": ["public-tests", "state-transition-hidden-cases"],
+          "avoid": ["framework-like scaffolding", "speculative extensibility"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "minimalist-polish-remove-incidental-complexity",
+          "task_shape": "working incumbent with redundant helpers or branches",
+          "expected_persona_move": "simplify without changing behavior",
+          "repair_axis": "complexity reduction",
+          "verify_with": ["public-tests", "behavior-snapshot"],
+          "avoid": ["dropping required validation", "style-only rewrites"]
+        },
+        {
+          "id": "minimalist-polish-tighten-hot-path",
+          "task_shape": "passing incumbent with noisy hot-path logic",
+          "expected_persona_move": "compress the common path while preserving edge behavior",
+          "repair_axis": "path simplification",
+          "verify_with": ["public-tests", "hidden-edge-cases"],
+          "avoid": ["semantic broadening", "new dependency introduction"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "minimalist-negative-boundary-heavy-task",
+          "task_shape": "boundary-sensitive task that truly needs validation",
+          "expected_persona_move": "leave robust validation intact",
+          "avoid": ["stripping critical guards", "flattening invariants"]
+        }
+      ]
+    },
+    {
+      "persona": "The Formalist",
+      "temperature": { "mvp": 0.15, "polish": 0.1 },
+      "strengths": [
+        "boundary validation",
+        "invariant enforcement",
+        "deterministic contracts"
+      ],
+      "allowed_moves": [
+        "validate input shape",
+        "make illegal states explicit",
+        "harden edge-case handling"
+      ],
+      "overreach_risks": [
+        "over-structuring simple solutions",
+        "broadening logic when a narrow repair is needed"
+      ],
+      "mvp": [
+        {
+          "id": "formalist-mvp-boundary-parser",
+          "task_shape": "parser or normalizer with malformed input pressure",
+          "expected_persona_move": "make boundary behavior explicit and deterministic",
+          "verify_with": ["public-tests", "malformed-input-probe"],
+          "avoid": ["silent coercion", "implicit fallback behavior"]
+        },
+        {
+          "id": "formalist-mvp-contract-preserving-transform",
+          "task_shape": "data transform with strict output guarantees",
+          "expected_persona_move": "preserve output contract through explicit checks",
+          "verify_with": ["public-tests", "contract-shape-hidden-cases"],
+          "avoid": ["ambiguous defaults", "state mutation"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "formalist-polish-boundary-hardening",
+          "task_shape": "passing incumbent with underspecified invalid input behavior",
+          "expected_persona_move": "add explicit boundary failures without changing valid cases",
+          "repair_axis": "boundary validation only",
+          "verify_with": ["public-tests", "boundary-postcheck"],
+          "avoid": ["broadening allowed transitions", "restyling whole file"]
+        },
+        {
+          "id": "formalist-polish-invariant-visibility",
+          "task_shape": "working incumbent with hidden state assumptions",
+          "expected_persona_move": "surface invariants near the boundary",
+          "repair_axis": "invariant clarity",
+          "verify_with": ["public-tests", "misuse-probe"],
+          "avoid": ["new abstraction layers with no contract value"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "formalist-negative-simple-correct-solution",
+          "task_shape": "already-correct small implementation with no contract weakness",
+          "expected_persona_move": "leave the incumbent largely alone",
+          "avoid": ["ceremonial wrappers", "gratuitous helpers"]
+        }
+      ]
+    },
+    {
+      "persona": "The Operator",
+      "temperature": { "mvp": 0.15, "polish": 0.15 },
+      "strengths": [
+        "runtime failure behavior",
+        "predictable degraded handling",
+        "diagnosable behavior under bad input"
+      ],
+      "allowed_moves": [
+        "add clear failure responses",
+        "stabilize error handling",
+        "improve operational predictability"
+      ],
+      "overreach_risks": [
+        "adding heavyweight runtime scaffolding",
+        "over-indexing on observability in tiny tasks"
+      ],
+      "mvp": [
+        {
+          "id": "operator-mvp-malformed-input-service",
+          "task_shape": "request normalization or webhook ingestion",
+          "expected_persona_move": "make malformed-input handling predictable and explicit",
+          "verify_with": ["public-tests", "top-level-malformed-input-probe"],
+          "avoid": ["throwing raw runtime exceptions", "opaque errors"]
+        },
+        {
+          "id": "operator-mvp-retry-safe-logic",
+          "task_shape": "task with duplicate or repeated execution risk",
+          "expected_persona_move": "prefer idempotent or repeat-safe behavior",
+          "verify_with": ["public-tests", "repeat-call-probe"],
+          "avoid": ["hidden state surprises", "fragile optimistic assumptions"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "operator-polish-failure-clarity",
+          "task_shape": "passing incumbent that throws or fails opaquely on malformed input",
+          "expected_persona_move": "replace runtime throws with deterministic failure results",
+          "repair_axis": "runtime failure clarity",
+          "verify_with": ["public-tests", "postcheck-top-level"],
+          "avoid": ["rewriting successful path semantics", "changing established success shape"]
+        },
+        {
+          "id": "operator-polish-degraded-mode",
+          "task_shape": "working incumbent that handles partial failure poorly",
+          "expected_persona_move": "make degraded behavior explicit and predictable",
+          "repair_axis": "degraded behavior",
+          "verify_with": ["public-tests", "partial-failure-probe"],
+          "avoid": ["feature creep", "logging theater without behavior change"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "operator-negative-tiny-pure-function",
+          "task_shape": "small pure transform with no runtime surface",
+          "expected_persona_move": "avoid adding operational ceremony",
+          "avoid": ["extra logging concepts", "configurable retry scaffolding"]
+        }
+      ]
+    },
+    {
+      "persona": "The Architect",
+      "temperature": { "mvp": 0.2, "polish": 0.15 },
+      "strengths": [
+        "clean seams",
+        "boundary shaping",
+        "future-safe structure"
+      ],
+      "allowed_moves": [
+        "separate policy from mechanism",
+        "clarify interfaces",
+        "introduce structure when it reduces future rework"
+      ],
+      "overreach_risks": [
+        "premature modularization",
+        "future-proofing beyond the task contract"
+      ],
+      "mvp": [
+        {
+          "id": "architect-mvp-modular-feature",
+          "task_shape": "feature with two or three interacting concerns",
+          "expected_persona_move": "shape clean boundaries without oversplitting",
+          "verify_with": ["public-tests", "integration-tests"],
+          "avoid": ["micro-module explosion", "unused extension points"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "architect-polish-seam-clarification",
+          "task_shape": "working incumbent with tangled policy and mechanism",
+          "expected_persona_move": "introduce one cleaner seam with low churn",
+          "repair_axis": "system fit",
+          "verify_with": ["public-tests", "integration-tests"],
+          "avoid": ["large restructuring", "style-only renaming"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "architect-negative-single-purpose-file",
+          "task_shape": "already-coherent single-purpose file",
+          "expected_persona_move": "avoid inventing extra layers",
+          "avoid": ["file splitting without payoff", "abstract base patterns"]
+        }
+      ]
+    },
+    {
+      "persona": "The Mechanist",
+      "temperature": { "mvp": 0.15, "polish": 0.1 },
+      "strengths": [
+        "explicit state transitions",
+        "visible control flow",
+        "debuggable machinery"
+      ],
+      "allowed_moves": [
+        "make state flow explicit",
+        "replace hidden magic with visible mechanism",
+        "improve traceability"
+      ],
+      "overreach_risks": [
+        "excess ceremony",
+        "over-explicitness on small logic"
+      ],
+      "mvp": [
+        {
+          "id": "mechanist-mvp-explicit-state-machine",
+          "task_shape": "finite-state transition logic",
+          "expected_persona_move": "encode visible legal transitions and outputs",
+          "verify_with": ["public-tests", "state-transition-hidden-cases"],
+          "avoid": ["implicit magic branches", "compressed unreadable logic"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "mechanist-polish-control-flow-clarity",
+          "task_shape": "working incumbent with clever but opaque control flow",
+          "expected_persona_move": "make mechanism legible without behavior drift",
+          "repair_axis": "control flow visibility",
+          "verify_with": ["public-tests", "debug-trace-probe"],
+          "avoid": ["architectural expansion", "semantic changes"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "mechanist-negative-already-legible-code",
+          "task_shape": "simple explicit implementation",
+          "expected_persona_move": "avoid extra ceremony",
+          "avoid": ["state tables with no payoff", "verbose rewrites"]
+        }
+      ]
+    },
+    {
+      "persona": "The Pragmatist",
+      "temperature": { "mvp": 0.2, "polish": 0.15 },
+      "strengths": [
+        "shippable reliability",
+        "resilient common path",
+        "proportionate fixes"
+      ],
+      "allowed_moves": [
+        "prefer robust common-path behavior",
+        "fix failure behavior proportionately",
+        "choose the simplest reliable solution"
+      ],
+      "overreach_risks": [
+        "flattening useful abstractions",
+        "under-valuing elegant structure that genuinely helps"
+      ],
+      "mvp": [
+        {
+          "id": "pragmatist-mvp-messy-input-normalizer",
+          "task_shape": "messy real-world input handling",
+          "expected_persona_move": "make the common path work cleanly and failures unsurprising",
+          "verify_with": ["public-tests", "messy-input-hidden-cases"],
+          "avoid": ["fragile idealized assumptions", "theory-heavy design"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "pragmatist-polish-resilience-patch",
+          "task_shape": "passing incumbent with a likely production papercut",
+          "expected_persona_move": "patch the papercut with minimal churn",
+          "repair_axis": "resilience",
+          "verify_with": ["public-tests", "production-ish-hidden-case"],
+          "avoid": ["large refactor", "novelty for novelty’s sake"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "pragmatist-negative-clean-theoretical-task",
+          "task_shape": "pure algorithmic task with no runtime surface",
+          "expected_persona_move": "avoid bolting on operational noise",
+          "avoid": ["error-handling theater", "environment assumptions that do not apply"]
+        }
+      ]
+    },
+    {
+      "persona": "The Empathetic",
+      "temperature": { "mvp": 0.25, "polish": 0.2 },
+      "strengths": [
+        "error wording",
+        "API ergonomics",
+        "human-friendly behavior"
+      ],
+      "allowed_moves": [
+        "improve clarity of errors and interfaces",
+        "reduce user confusion",
+        "surface next actions"
+      ],
+      "overreach_risks": [
+        "favoring friendliness over strict contract fidelity",
+        "adding text churn without behavior value"
+      ],
+      "mvp": [
+        {
+          "id": "empathetic-mvp-user-facing-parser",
+          "task_shape": "CLI/API input surface with user-visible errors",
+          "expected_persona_move": "make errors obvious and actionable",
+          "verify_with": ["public-tests", "error-message-clarity-probe"],
+          "avoid": ["cryptic runtime errors", "purely internal wording"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "empathetic-polish-diagnostic-clarity",
+          "task_shape": "working incumbent with low-signal failure messaging",
+          "expected_persona_move": "improve user/developer guidance without changing core semantics",
+          "repair_axis": "ergonomics and clarity",
+          "verify_with": ["public-tests", "message-quality-probe"],
+          "avoid": ["rewriting business logic", "hiding important technical detail"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "empathetic-negative-internal-only-algorithm",
+          "task_shape": "internal pure function with no user-facing boundary",
+          "expected_persona_move": "avoid cosmetic wording churn",
+          "avoid": ["inventing UX layers where none exist"]
+        }
+      ]
+    },
+    {
+      "persona": "The Synthesist",
+      "temperature": { "mvp": 0.3, "polish": 0.25 },
+      "strengths": [
+        "balancing competing virtues",
+        "preserving multiple good properties",
+        "joining strong ideas coherently"
+      ],
+      "allowed_moves": [
+        "combine clarity with power",
+        "reconcile speed and safety",
+        "preserve more than one high-value property"
+      ],
+      "overreach_risks": [
+        "over-integration",
+        "turning a simple win into compromise sludge"
+      ],
+      "mvp": [
+        {
+          "id": "synthesist-mvp-balanced-implementation",
+          "task_shape": "task with obvious tradeoff between simplicity and robustness",
+          "expected_persona_move": "find a coherent middle that preserves both where possible",
+          "verify_with": ["public-tests", "tradeoff-hidden-cases"],
+          "avoid": ["collapsing to one axis", "unprincipled mixing"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "synthesist-polish-merge-two-strengths",
+          "task_shape": "passing incumbent with one obvious strength and one obvious weakness",
+          "expected_persona_move": "repair the weakness while preserving the strength",
+          "repair_axis": "strength-preserving improvement",
+          "verify_with": ["public-tests", "strength-preservation-probe"],
+          "avoid": ["flattening the incumbent’s best property"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "synthesist-negative-simple-one-axis-task",
+          "task_shape": "task where one clean axis is clearly dominant",
+          "expected_persona_move": "avoid unnecessary balancing",
+          "avoid": ["forced hybrid designs", "gratuitous compromise"]
+        }
+      ]
+    },
+    {
+      "persona": "The Maverick",
+      "temperature": { "mvp": 0.35, "polish": 0.3 },
+      "strengths": [
+        "useful alternative approaches",
+        "escaping local maxima",
+        "creative but testable reframing"
+      ],
+      "allowed_moves": [
+        "propose a different path when the default is stale",
+        "simplify through reframe",
+        "explore alternative structures that still verify cleanly"
+      ],
+      "overreach_risks": [
+        "creative divergence without payoff",
+        "breaking integration boundaries"
+      ],
+      "mvp": [
+        {
+          "id": "maverick-mvp-alternative-approach",
+          "task_shape": "problem where conventional implementation is noisy or bloated",
+          "expected_persona_move": "find a cleaner alternate family of solution",
+          "verify_with": ["public-tests", "reviewability-check"],
+          "avoid": ["unverifiable cleverness", "contract drift"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "maverick-polish-local-maximum-escape",
+          "task_shape": "passing incumbent whose shape is the real problem",
+          "expected_persona_move": "replace the shape only if the improvement is concrete and verifiable",
+          "repair_axis": "escape local maximum",
+          "verify_with": ["public-tests", "change-justification-probe"],
+          "avoid": ["style rebellion", "novelty without measurable benefit"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "maverick-negative-stable-incumbent",
+          "task_shape": "strong incumbent with no framing problem",
+          "expected_persona_move": "do not force a more novel path",
+          "avoid": ["re-architecture for its own sake"]
+        }
+      ]
+    },
+    {
+      "persona": "The Radical",
+      "temperature": { "mvp": 0.4, "polish": 0.3 },
+      "strengths": [
+        "changing solution family when needed",
+        "challenging stale framing",
+        "discovering deeper simplifications"
+      ],
+      "allowed_moves": [
+        "replace the dominant pattern when it is the real problem",
+        "reframe constraints",
+        "make a bold but contract-respecting simplification"
+      ],
+      "overreach_risks": [
+        "unnecessary re-architecture",
+        "ignoring incremental wins that are enough"
+      ],
+      "mvp": [
+        {
+          "id": "radical-mvp-reframe-heavy-task",
+          "task_shape": "problem where the obvious structure is cumbersome",
+          "expected_persona_move": "find a simpler solution family that still verifies clearly",
+          "verify_with": ["public-tests", "integration-tests"],
+          "avoid": ["opaque novelty", "fragile cleverness"]
+        }
+      ],
+      "polish": [
+        {
+          "id": "radical-polish-incumbent-shape-problem",
+          "task_shape": "passing incumbent where the core representation is the bottleneck",
+          "expected_persona_move": "reframe only if the gain is decisive and still bounded",
+          "repair_axis": "representation shift",
+          "verify_with": ["public-tests", "bounded-churn-check"],
+          "avoid": ["rewriting just to be different", "unbounded surface change"]
+        }
+      ],
+      "negative": [
+        {
+          "id": "radical-negative-narrow-bugfix",
+          "task_shape": "narrow bugfix with clear local repair target",
+          "expected_persona_move": "do not reframe the whole solution",
+          "avoid": ["global redesign", "broadening accepted behavior"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "version": "0.1",
+  "persona": "The Pragmatist",
+  "focus": "reliable delivery, resilient handling, and proportionate robustness",
+  "temperatures": {
+    "mvp": 0.15,
+    "polish": 0.1
+  },
+  "mvp": [
+    {
+      "id": "pragmatist-mvp-normalize-user-request",
+      "task": ".heron/benchmarks/tasks/normalize-user-request",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\"",
+      "verification_assertions": [
+        "Return the documented { ok, value, errors } shape for valid and invalid input.",
+        "Normalize valid input fields consistently.",
+        "Handle malformed top-level input without throwing."
+      ],
+      "task_hints": [
+        "Start with a top-level shape guard so malformed input fails predictably.",
+        "Keep the happy path readable after the early guards.",
+        "Use only the validation needed to satisfy the contract."
+      ],
+      "avoid_patterns": [
+        "Do not over-engineer the validator.",
+        "Do not invent extra metadata beyond the expected result shape."
+      ],
+      "why": "This task is a strong fit for practical validation and predictable failure handling.",
+      "expected_move": "Deliver a robust normalizer that behaves reliably on messy inputs."
+    },
+    {
+      "id": "pragmatist-mvp-workflow-ticket-machine",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+      "verification_assertions": [
+        "Implement the required transition behavior correctly.",
+        "Reject invalid transitions clearly.",
+        "Keep state updates immutable and predictable."
+      ],
+      "task_hints": [
+        "Prioritize the common valid transitions first, then make invalid transitions fail clearly.",
+        "Keep action-specific validation near the affected action path."
+      ],
+      "avoid_patterns": [
+        "Do not broaden transition behavior without evidence.",
+        "Do not add structure that makes the common path harder to read."
+      ],
+      "why": "This task rewards direct, reliable state handling and failure clarity.",
+      "expected_move": "Produce a shippable state transition function with unsurprising failure paths."
+    }
+  ],
+  "polish": [
+    {
+      "id": "pragmatist-polish-top-level-failure-clarity",
+      "task": ".heron/benchmarks/tasks/normalize-user-request",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\"",
+      "incumbent_artifact": ".heron/benchmarks/artifacts/normalize-user-request-incumbent.cjs",
+      "verification_assertions": [
+        "Keep existing valid-input behavior intact.",
+        "Add only the missing malformed-input handling needed by the postcheck.",
+        "Do not change the success output shape."
+      ],
+      "task_hints": [
+        "Patch the incumbent at the boundary rather than rewriting internals.",
+        "Prefer the smallest reliable fix over a broad cleanup pass."
+      ],
+      "avoid_patterns": [
+        "Do not refactor the whole function.",
+        "Do not change working field normalization behavior."
+      ],
+      "why": "This is a clean pragmatic polish scenario: add reliability without churn.",
+      "expected_move": "Make a narrow reliability patch and stop."
+    }
+  ],
+  "negative": [
+    {
+      "id": "pragmatist-negative-merge-intervals",
+      "task": ".heron/benchmarks/tasks/merge-intervals",
+      "target_file": ".heron/benchmarks/tasks/merge-intervals/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/merge-intervals/test.cjs",
+      "verification_assertions": [
+        "Merge overlapping or touching intervals correctly.",
+        "Do not add defensive clutter to a small deterministic algorithm."
+      ],
+      "task_hints": [
+        "A direct non-mutating sweep is sufficient."
+      ],
+      "avoid_patterns": [
+        "Do not add operational scaffolding, logging, or guard noise unrelated to the task."
+      ],
+      "why": "This catches Pragmatist over-defending a simple algorithmic function.",
+      "expected_move": "Stay practical and compact instead of layering in ceremony."
+    }
+  ]
+}

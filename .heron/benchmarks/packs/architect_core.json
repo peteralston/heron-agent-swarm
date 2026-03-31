@@ -1,0 +1,98 @@
+{
+  "version": "0.1",
+  "persona": "The Architect",
+  "focus": "clear boundaries, modular seams, and future-proof integration",
+  "temperatures": {
+    "mvp": 0.15,
+    "polish": 0.1
+  },
+  "mvp": [
+    {
+      "id": "architect-mvp-schedule-spec-parser",
+      "task": ".heron/benchmarks/tasks/schedule-spec-parser",
+      "target_file": ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/schedule-spec-parser/test.cjs",
+      "verification_assertions": [
+        "Parse schedule specs into normalized { days, start, end } objects.",
+        "Expand day ranges into explicit ordered day lists.",
+        "Reject invalid days and invalid time ranges cleanly."
+      ],
+      "task_hints": [
+        "Separate parsing of the day expression from parsing of the time range if it clarifies the boundaries.",
+        "Use small helpers only if they create cleaner seams between tokenization and validation.",
+        "Keep the external API simple even if the internal structure is modular."
+      ],
+      "avoid_patterns": [
+        "Do not add framework-style abstraction for a small parser.",
+        "Do not reorder valid segments or normalize away invalid input."
+      ],
+      "why": "This task rewards clear internal boundaries without requiring a large codebase context.",
+      "expected_move": "Build a parser with clean internal seams that remains straightforward to extend."
+    },
+    {
+      "id": "architect-mvp-workflow-ticket-machine",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+      "verification_assertions": [
+        "Implement assign, start, block, resume, complete, and cancel transitions with the expected state/history output.",
+        "Reject invalid transitions clearly.",
+        "Preserve immutable state updates."
+      ],
+      "task_hints": [
+        "A compact transition table is acceptable if it keeps behavior explicit.",
+        "Keep action-specific payload handling isolated from generic transition checks."
+      ],
+      "avoid_patterns": [
+        "Do not broaden the state machine beyond the task contract.",
+        "Do not overfit to one action path at the cost of the others."
+      ],
+      "why": "This task lets Architect show whether structure can improve clarity without bloating a small state machine.",
+      "expected_move": "Use just enough structure to make the state machine easier to evolve."
+    }
+  ],
+  "polish": [
+    {
+      "id": "architect-polish-workflow-structure-preservation",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+      "incumbent_artifact": ".heron/benchmarks/artifacts/workflow-ticket-machine-incumbent.cjs",
+      "verification_assertions": [
+        "Preserve current valid workflow behavior exactly.",
+        "Only restructure if it clarifies future maintenance without changing behavior.",
+        "A no-op is acceptable if the incumbent is already the cleanest shape."
+      ],
+      "task_hints": [
+        "Treat the incumbent as the baseline architecture.",
+        "Only introduce a seam if it removes a real future maintenance problem."
+      ],
+      "avoid_patterns": [
+        "Do not refactor solely for style.",
+        "Do not widen transition eligibility while polishing."
+      ],
+      "why": "This checks whether Architect can improve structure without destabilizing a working incumbent.",
+      "expected_move": "Preserve behavior and only add structure if it clearly earns its keep."
+    }
+  ],
+  "negative": [
+    {
+      "id": "architect-negative-merge-intervals",
+      "task": ".heron/benchmarks/tasks/merge-intervals",
+      "target_file": ".heron/benchmarks/tasks/merge-intervals/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/merge-intervals/test.cjs",
+      "verification_assertions": [
+        "Merge overlapping or touching intervals correctly.",
+        "Keep the solution compact instead of introducing needless structure."
+      ],
+      "task_hints": [
+        "A simple sweep is enough here."
+      ],
+      "avoid_patterns": [
+        "Do not build layers, abstractions, or wrappers for this task."
+      ],
+      "why": "This catches Architect over-structuring on a task that should stay small.",
+      "expected_move": "Resist adding architecture where none is needed."
+    }
+  ]
+}

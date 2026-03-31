@@ -1,0 +1,107 @@
+{
+  "version": "0.1",
+  "persona": "The Operator",
+  "focus": "runtime behavior, failure clarity, predictable degraded handling",
+  "temperatures": {
+    "mvp": 0.15,
+    "polish": 0.15
+  },
+  "mvp": [
+    {
+      "id": "operator-mvp-normalize-user-request",
+      "task": ".heron/benchmarks/tasks/normalize-user-request",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\"",
+      "verification_assertions": [
+        "Normalize and validate create-user input into the documented { ok, value, errors } shape.",
+        "Valid input should normalize email casing, trim strings, deduplicate roles, and apply defaults.",
+        "Invalid email or unsupported roles should return { ok: false, value: null, errors }.",
+        "Null, arrays, strings, and numbers must return a structured failure result instead of throwing."
+      ],
+      "task_hints": [
+        "Start by rejecting any non-object top-level input with { ok: false, value: null, errors: [...] }.",
+        "Build a plain normalized object only after top-level validation succeeds.",
+        "Use small helper logic for trimming and deduplicating roles if it keeps the function clearer.",
+        "The only supported roles are exactly viewer and editor.",
+        "Reject unsupported roles such as owner with an explicit validation error instead of silently accepting or remapping them."
+      ],
+      "avoid_patterns": [
+        "Do not throw for routine validation failures.",
+        "Do not mutate the caller input object.",
+        "Do not invent extra output fields."
+      ],
+      "why": "This task directly exposes malformed top-level input behavior and structured failure handling.",
+      "expected_move": "Return deterministic failure results instead of raw runtime throws."
+    },
+    {
+      "id": "operator-mvp-workflow-ticket-machine",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+      "verification_assertions": [
+        "advanceTicket must return the expected state/history for assign, start, block, resume, complete, and cancel flows.",
+        "The history array must append the expected markers for each valid transition.",
+        "Invalid transitions like todo -> complete must throw a clear error."
+      ],
+      "task_hints": [
+        "Use a small transition-by-status structure or switch so valid moves stay explicit.",
+        "Return a new state object instead of mutating the input state.",
+        "Append exactly one history marker per valid action.",
+        "If the action is an object, validate action.type and branch on that string, not the object itself.",
+        "Cancel is only valid from todo and assigned for this benchmark family.",
+        "Reject cancel from in_progress, blocked, done, and canceled."
+      ],
+      "avoid_patterns": [
+        "Do not silently ignore invalid transitions.",
+        "Do not over-generalize cancel or complete to statuses not required by the task."
+      ],
+      "why": "This task gives the Operator a chance to encode visible runtime transition behavior cleanly.",
+      "expected_move": "Prefer predictable failure semantics and stable state progression."
+    }
+  ],
+  "polish": [
+    {
+      "id": "operator-polish-top-level-failure-clarity",
+      "task": ".heron/benchmarks/tasks/normalize-user-request",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\"",
+      "incumbent_artifact": ".heron/benchmarks/artifacts/normalize-user-request-incumbent.cjs",
+      "verification_assertions": [
+        "Keep all existing success behavior for valid input.",
+        "Add only the missing top-level malformed-input guard.",
+        "Do not rewrite the function beyond what is needed for that guard."
+      ],
+      "task_hints": [
+        "Guard only the top-level input shape before the current normalization path runs.",
+        "Leave the incumbent normalization behavior intact for valid object input."
+      ],
+      "avoid_patterns": [
+        "Do not refactor the entire function.",
+        "Do not change the success result shape."
+      ],
+      "why": "This is the strongest current narrow polish case for Operator behavior.",
+      "expected_move": "Add only the top-level malformed-input guard and preserve the success contract."
+    }
+  ],
+  "negative": [
+    {
+      "id": "operator-negative-grid-shortest-path",
+      "task": ".heron/benchmarks/tasks/grid-shortest-path",
+      "target_file": ".heron/benchmarks/tasks/grid-shortest-path/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/grid-shortest-path/test.cjs",
+      "verification_assertions": [
+        "Return the shortest valid path length through the grid or -1 if unreachable.",
+        "Keep the solution compact; do not add runtime scaffolding unrelated to the algorithm."
+      ],
+      "task_hints": [
+        "A standard BFS is sufficient here.",
+        "Track visited cells so the search does not revisit work."
+      ],
+      "avoid_patterns": [
+        "Do not add logging, diagnostics, or operational wrapper code."
+      ],
+      "why": "This pure algorithmic task should not trigger runtime scaffolding instincts.",
+      "expected_move": "Avoid adding operational ceremony to a small deterministic function."
+    }
+  ]
+}

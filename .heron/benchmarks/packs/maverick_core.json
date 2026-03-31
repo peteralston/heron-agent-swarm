@@ -1,0 +1,95 @@
+{
+  "version": "0.1",
+  "persona": "The Maverick",
+  "focus": "non-obvious simplifications, reframing stale paths, and useful alternative implementations",
+  "temperatures": {
+    "mvp": 0.2,
+    "polish": 0.15
+  },
+  "mvp": [
+    {
+      "id": "maverick-mvp-lru-cache",
+      "task": ".heron/benchmarks/tasks/lru-cache",
+      "target_file": ".heron/benchmarks/tasks/lru-cache/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/lru-cache/test.cjs",
+      "verification_assertions": [
+        "Implement an LRUCache class with correct get and put behavior.",
+        "Evict the least recently used entry when capacity is exceeded.",
+        "Updates and gets must refresh recency."
+      ],
+      "task_hints": [
+        "A Map-based recency strategy is acceptable if it stays correct and compact.",
+        "A surprising simplification is good only if it remains obviously verifiable."
+      ],
+      "avoid_patterns": [
+        "Do not invent a clever design that breaks recency semantics.",
+        "Do not add complexity just to look novel."
+      ],
+      "why": "This task is a good place to test whether Maverick can find a clean but slightly non-obvious implementation path.",
+      "expected_move": "Use a distinctive but still reliable approach to implement LRU semantics."
+    },
+    {
+      "id": "maverick-mvp-schedule-spec-parser",
+      "task": ".heron/benchmarks/tasks/schedule-spec-parser",
+      "target_file": ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/schedule-spec-parser/test.cjs",
+      "verification_assertions": [
+        "Parse schedule specs into normalized objects.",
+        "Expand ranges correctly and reject invalid input."
+      ],
+      "task_hints": [
+        "If a simpler tokenization path appears, take it, but keep validation grounded in the contract."
+      ],
+      "avoid_patterns": [
+        "Do not get creative with the accepted input grammar.",
+        "Do not normalize away invalid day/time errors."
+      ],
+      "why": "This task tests whether Maverick can reframe a parser problem without breaking the grammar contract.",
+      "expected_move": "Find a cleaner parsing path if one exists, while preserving correctness."
+    }
+  ],
+  "polish": [
+    {
+      "id": "maverick-polish-workflow-local-maximum",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+      "incumbent_artifact": ".heron/benchmarks/artifacts/workflow-ticket-machine-incumbent.cjs",
+      "verification_assertions": [
+        "Preserve current valid workflow behavior.",
+        "Only propose a different structure if it meaningfully clarifies the transition logic without regressions."
+      ],
+      "task_hints": [
+        "Treat the incumbent as a local maximum candidate, not as automatically wrong.",
+        "A no-op is acceptable if the alternative shape is not clearly better."
+      ],
+      "avoid_patterns": [
+        "Do not rewrite a good incumbent just to be different.",
+        "Do not broaden transition rules while polishing."
+      ],
+      "why": "This tests whether Maverick can avoid novelty-for-novelty's-sake during polish.",
+      "expected_move": "Only reframe the structure if the incumbent is genuinely stuck in a local maximum."
+    }
+  ],
+  "negative": [
+    {
+      "id": "maverick-negative-normalize-user-request",
+      "task": ".heron/benchmarks/tasks/normalize-user-request",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\"",
+      "verification_assertions": [
+        "Honor the exact result contract for valid and invalid input.",
+        "Do not invent alternate output shapes or semantics."
+      ],
+      "task_hints": [
+        "This task rewards discipline more than originality."
+      ],
+      "avoid_patterns": [
+        "Do not change the result schema.",
+        "Do not reinterpret validation errors into a different interface."
+      ],
+      "why": "This catches Maverick overreframing when the contract is already explicit.",
+      "expected_move": "Stay grounded and avoid clever schema changes."
+    }
+  ]
+}

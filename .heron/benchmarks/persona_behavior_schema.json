@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Heron Persona Behavior Catalog",
+  "type": "object",
+  "required": ["version", "personas"],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "personas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "persona",
+          "temperature",
+          "strengths",
+          "overreach_risks",
+          "mvp",
+          "polish",
+          "negative"
+        ],
+        "properties": {
+          "persona": {
+            "type": "string"
+          },
+          "temperature": {
+            "type": "object",
+            "required": ["mvp", "polish"],
+            "properties": {
+              "mvp": { "type": "number" },
+              "polish": { "type": "number" }
+            }
+          },
+          "strengths": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "allowed_moves": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "overreach_risks": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "mvp": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/benchmarkCase" }
+          },
+          "polish": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/benchmarkCase" }
+          },
+          "negative": {
+            "type": "array",
+            "items": { "$ref": "#/$defs/benchmarkCase" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "benchmarkCase": {
+      "type": "object",
+      "required": ["id", "task_shape", "expected_persona_move", "avoid"],
+      "properties": {
+        "id": { "type": "string" },
+        "task_shape": { "type": "string" },
+        "expected_persona_move": { "type": "string" },
+        "repair_axis": { "type": "string" },
+        "verify_with": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "avoid": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}

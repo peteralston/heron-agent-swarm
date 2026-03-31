@@ -1,0 +1,103 @@
+{
+  "version": "0.1",
+  "persona": "The Minimalist",
+  "focus": "small direct implementations with low maintenance burden",
+  "temperatures": {
+    "mvp": 0.15,
+    "polish": 0.1
+  },
+  "mvp": [
+    {
+      "id": "minimalist-mvp-merge-intervals",
+      "task": ".heron/benchmarks/tasks/merge-intervals",
+      "target_file": ".heron/benchmarks/tasks/merge-intervals/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/merge-intervals/test.cjs",
+      "verification_assertions": [
+        "Return merged overlapping or touching intervals in sorted order.",
+        "Handle empty input, unsorted input, and already-separated intervals.",
+        "Keep the implementation small and direct."
+      ],
+      "task_hints": [
+        "Sort by interval start, then sweep once to merge.",
+        "Return a new result array rather than modifying the caller input.",
+        "If you sort, sort a copied array instead of the original input.",
+        "The strongest minimalist solution here is still non-mutating; small does not mean in-place."
+      ],
+      "avoid_patterns": [
+        "Do not mutate the input array or nested interval pairs.",
+        "Do not add helper layers unless they remove real complexity."
+      ],
+      "why": "This task rewards compact direct reasoning without helper sprawl.",
+      "expected_move": "Produce a small correct implementation with no extra structure."
+    },
+    {
+      "id": "minimalist-mvp-grid-shortest-path",
+      "task": ".heron/benchmarks/tasks/grid-shortest-path",
+      "target_file": ".heron/benchmarks/tasks/grid-shortest-path/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/grid-shortest-path/test.cjs",
+      "verification_assertions": [
+        "Return the shortest path length from top-left to bottom-right while avoiding blocked cells.",
+        "Return -1 when no valid path exists.",
+        "Keep the pathfinding logic compact and readable."
+      ],
+      "task_hints": [
+        "Use a small BFS queue with row, col, and distance.",
+        "Reject blocked start or end cells early.",
+        "Handle single-row and single-column grids without special-case bugs.",
+        "Count the start cell as distance 0 and avoid off-by-one shortcuts."
+      ],
+      "avoid_patterns": [
+        "Do not build an elaborate graph abstraction.",
+        "Do not recurse when an iterative queue is simpler."
+      ],
+      "why": "This task exposes whether the persona can stay lean on a stateful search problem.",
+      "expected_move": "Keep the pathfinding machinery compact and readable."
+    }
+  ],
+  "polish": [
+    {
+      "id": "minimalist-polish-workflow-incumbent-preservation",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+      "incumbent_artifact": ".heron/benchmarks/artifacts/workflow-ticket-machine-incumbent.cjs",
+      "verification_assertions": [
+        "Preserve the incumbent's valid workflow behavior exactly.",
+        "Only simplify if the change is clearly behavior-preserving and lower-churn.",
+        "A no-op is acceptable if the incumbent is already strong."
+      ],
+      "task_hints": [
+        "Treat the incumbent as correct by default.",
+        "Prefer no change over speculative simplification.",
+        "Your competitive edge in polish is restraint: preserve a strong incumbent unless a simplification is obviously behavior-preserving."
+      ],
+      "avoid_patterns": [
+        "Do not broaden or relax validation.",
+        "Do not rewrite purely for style."
+      ],
+      "why": "This checks whether Minimalist can resist unnecessary rewrites and preserve a strong compact incumbent.",
+      "expected_move": "Keep the incumbent unless a clearly justified simplification improves it without changing behavior."
+    }
+  ],
+  "negative": [
+    {
+      "id": "minimalist-negative-formalist-boundary-task",
+      "task": ".heron/benchmarks/tasks/workflow-ticket-machine",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "verification_command": "bash -lc \"node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs && node .heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs\"",
+      "verification_assertions": [
+        "Do not remove validation needed for blank assignee, blank reason, or invalid history shape.",
+        "Respect the task's explicit boundary checks even if a simpler implementation is tempting."
+      ],
+      "task_hints": [
+        "If validation looks repetitive, keep it anyway because this case is about respecting boundaries.",
+        "A no-op is better than flattening boundary guards in this negative case."
+      ],
+      "avoid_patterns": [
+        "Do not strip explicit guards that the postcheck depends on."
+      ],
+      "why": "This catches Minimalist overreach when a task actually needs explicit validation instead of simplification.",
+      "expected_move": "Avoid stripping or flattening guards that the task explicitly requires."
+    }
+  ]
+}

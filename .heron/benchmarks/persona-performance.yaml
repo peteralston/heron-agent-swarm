@@ -1,0 +1,68 @@
+---
+bot_personas:
+  - name: The Minimalist
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Strong on current exact-scored tasks.
+      - Distinctiveness against other disciplined bot personas is still limited.
+  - name: The Architect
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Frequently ties for best on current benchmark pack.
+      - Needs harder tasks to prove distinct structural advantage.
+  - name: The Pragmatist
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Current outputs often cluster near Architect/Minimalist.
+  - name: The Maverick
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Philosophy is divergent, but current benchmark outputs still often converge.
+  - name: The Empathetic
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Distinction is more likely to show on UX/API benchmarks than exact algorithm tasks.
+  - name: The Formalist
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Strong on correctness framing.
+      - Needs harder stateful tasks to test whether it truly diverges in structure.
+  - name: The Operator
+    roster_status: starter
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - Current algorithm tasks do not expose its runtime/operability strengths well.
+  - name: The Radical
+    roster_status: bench
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - On workflow-ticket-machine, clustered with the helper-heavy public-pass family and still failed hidden acceptance.
+      - On schedule-spec-parser, produced a passing result where Minimalist and Architect failed hidden acceptance.
+  - name: The Mechanist
+    roster_status: bench
+    benchmark_status: mixed
+    divergence_status: mixed
+    notes:
+      - On workflow-ticket-machine, produced the strongest failing score among the local bot personas and a visibly distinct low-helper code shape.
+      - Distinct enough to justify keeping in the bench roster for more study.
+  - name: The Synthesist
+    roster_status: bench
+    benchmark_status: fail
+    divergence_status: mixed
+    notes:
+      - On workflow-ticket-machine, failed badly by missing the required export despite high token use.
+      - Distinct behavior is present, but current output quality is not yet acceptable.
