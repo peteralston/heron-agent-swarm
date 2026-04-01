@@ -28,3 +28,4 @@ pi_agent_rust/target/
 
 # Local state churn
 .heron/state/active-sprint.txt
+heron_fistbump.png

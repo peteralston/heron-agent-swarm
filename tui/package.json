@@ -5,7 +5,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "start": "node --loader ts-node/esm index.tsx",
+    "start": "tsx index.tsx",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [],
@@ -19,6 +19,7 @@
     "@types/node": "^25.5.0",
     "@types/react": "^19.2.14",
     "ts-node": "^10.9.2",
+    "tsx": "^4.21.0",
     "typescript": "^6.0.2"
   }
 }

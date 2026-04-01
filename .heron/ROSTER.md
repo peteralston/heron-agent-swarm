@@ -27,7 +27,7 @@ Current roster intent:
 - `The Pragmatist`: keep active as a strong practical MVP/polish generalist
 - `The Architect`: keep active, especially for structure-sensitive MVP tasks
 - `The Maverick`: keep active as an exploratory MVP/polish specialist on selected task families
-- `The Empathetic`: keep active as a polish and caller-facing clarity specialist
+- `The Empath`: keep active as a polish and caller-facing clarity specialist
 - `The Formalist`: currently benched after weaker comparative benchmark evidence
 
 Current routing principle:

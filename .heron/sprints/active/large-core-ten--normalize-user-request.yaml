@@ -1,0 +1,55 @@
+---
+sprint_id: large-core-ten--normalize-user-request
+title: Normalize create-user requests predictably
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Operator
+  - The Empathetic
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 98.2
+  summary: The Pragmatist for large-core-ten--normalize-user-request passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: manual-review
+  winner: The Pragmatist
+  rounds: 1
+  winner_weighted: 98.2
+  sage_status: pass
+  sage_weighted_total: 98.2
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - Sage reviewed The Pragmatist in code mode.
+    - Verification pass; Sage pass 98.2.
+winning_candidate: The Pragmatist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Project benchmark: large-core-ten
+  - Task slug: normalize-user-request
+  - Task tags: validation, api, failure-handling, clarity
+  - Task packet: .heron/tasks/packets/generated/large-core-ten--normalize-user-request.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/normalize-user-request/solution.cjs
+  - Verification command: bash -lc "node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs"
+  - Integration contract: Preserve the public normalizeCreateUserRequest(input) API and the { ok, value, errors } result contract.
+  - Medium benchmark objective: Implement a predictable normalizer for create-user input that returns the documented { ok, value, errors } shape and rejects malformed top-level input cleanly.

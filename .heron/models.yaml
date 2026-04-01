@@ -28,6 +28,19 @@ models:
       env_var: OPENAI_API_KEY
     notes: Lower-cost remote Critic model for taste and UX review.
 
+  - alias: openai-codex-flagship
+    provider: openai-codex
+    model: gpt-5.1-codex
+    location: https://api.openai.com/v1
+    capabilities:
+      max_context_tokens: 128000
+      recommended_context_tokens: 32000
+      runtime_class: remote
+      estimated_vram_gb: 0
+    credentials:
+      type: oauth_token_store
+    notes: Flagship Codex runtime compatible with the local Hermes/OpenClaw OAuth token path.
+
   - alias: qwen-judge-local
     provider: openai-compatible
     model: Qwen/Qwen3.5-27B-FP8

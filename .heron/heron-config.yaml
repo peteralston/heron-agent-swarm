@@ -37,16 +37,16 @@ sprint_guardrails:
 context_planning:
   optimization_mode: aggressive
   local_vram_budget_gb: 96
-  target_active_bots: 1
+  target_active_bots: 3
   context_backoff_per_extra_bot: 1024
   anxiety_threshold_ratio: 0.72
 
 runtime_orchestration:
-  bot_launch_concurrency: 1
+  bot_launch_concurrency: 3
   manager_concurrency: 1
   sage_concurrency: 1
   critic_concurrency: 1
-  max_parallel_sessions: 1
+  max_parallel_sessions: 3
   local_heavy_shared_endpoint_cap: 7
 
 task_swarming:
@@ -197,8 +197,8 @@ swarm:
       - polish
     benchmark_priority: active
     operator_note: Strong exploratory MVP fit on selective task families and a viable bounded-reframing polish lane. Use when reframing may unlock a better solution, not for strict contract-negative cases.
-  - name: The Empathetic
-    path: .heron/personas/empathetic.md
+  - name: The Empath
+    path: .heron/personas/empath.md
     color: "#7edbff"
     focus: human-centered UX and API ergonomics
     roster_status: starter

@@ -1,21 +1,29 @@
 function mergeIntervals(intervals) {
-  if (intervals.length === 0) return [];
-
-  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
-  const result = [sorted[0]];
-
+  if (!intervals || intervals.length === 0) return [];
+  
+  const sorted = [];
+  for (const [start, end] of intervals) {
+    const entry = [start, end];
+    let insertAt = sorted.length;
+    while (insertAt > 0 && sorted[insertAt - 1][0] > start) {
+      insertAt -= 1;
+    }
+    sorted.splice(insertAt, 0, entry);
+  }
+  const merged = [[sorted[0][0], sorted[0][1]]];
+  
   for (let i = 1; i < sorted.length; i++) {
+    const last = merged[merged.length - 1];
     const current = sorted[i];
-    const last = result[result.length - 1];
-
+    
     if (current[0] <= last[1]) {
       last[1] = Math.max(last[1], current[1]);
     } else {
-      result.push(current);
+      merged.push([current[0], current[1]]);
     }
   }
-
-  return result;
+  
+  return merged;
 }
 
 module.exports = {

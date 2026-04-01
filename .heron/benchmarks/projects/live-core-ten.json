@@ -1,0 +1,316 @@
+{
+  "id": "live-core-ten",
+  "title": "Live ten-task swarm project",
+  "module": "BENCH",
+  "complexity": "high",
+  "functional_retries": 3,
+  "polish_passes": 1,
+  "sprint_iterations": 48,
+  "workspace_mode": "vacuum",
+  "notes": "Live ten-task project with fresh TODO solution files so the Bot Swarm has to generate net-new code.",
+  "tasks": [
+    {
+      "slug": "normalize-user-request",
+      "title": "Normalize create-user requests predictably",
+      "module": "API",
+      "feature": "InputNormalization",
+      "priority": 1,
+      "complexity": "medium",
+      "goal": "Implement a predictable normalizer for create-user input that returns the documented { ok, value, errors } shape and rejects malformed top-level input cleanly.",
+      "target_file": ".heron/benchmarks/live_tasks/normalize-user-request/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/normalize-user-request/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/normalize-user-request/starter.cjs",
+        ".heron/benchmarks/live_tasks/normalize-user-request/test.cjs",
+        ".heron/benchmarks/live_tasks/normalize-user-request/postcheck-top-level.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Valid inputs normalize into the documented value shape.",
+        "Malformed top-level input is rejected without throwing.",
+        "Verification commands pass cleanly."
+      ],
+      "verification_commands": [
+        "bash -lc \"node .heron/benchmarks/live_tasks/normalize-user-request/test.cjs && node .heron/benchmarks/live_tasks/normalize-user-request/postcheck-top-level.cjs\""
+      ],
+      "integration_contracts": [
+        "Preserve the public normalizeCreateUserRequest(input) API and the { ok, value, errors } result contract."
+      ],
+      "task_tags": ["validation", "api", "failure-handling", "clarity"],
+      "lead_personas": ["The Pragmatist"],
+      "support_personas": ["The Operator", "The Architect"],
+      "notes": "A good winner should be robust at the boundary without turning the normalizer into a framework."
+    },
+    {
+      "slug": "env-config-resolver",
+      "title": "Resolve environment config safely",
+      "module": "API",
+      "feature": "ConfigNormalization",
+      "priority": 2,
+      "complexity": "medium",
+      "goal": "Resolve service config from env-shaped input with defaults, type coercion, and validation for service name, region, port, and debug.",
+      "target_file": ".heron/benchmarks/live_tasks/env-config-resolver/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/env-config-resolver/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/env-config-resolver/starter.cjs",
+        ".heron/benchmarks/live_tasks/env-config-resolver/test.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Known config fields normalize into the expected output shape.",
+        "Invalid port and debug values fail clearly.",
+        "Verification command exits successfully."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/env-config-resolver/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the resolveEnvConfig(input) API and its normalized config return shape."
+      ],
+      "task_tags": ["api", "configuration", "validation", "runtime"],
+      "lead_personas": ["The Pragmatist"],
+      "support_personas": ["The Operator", "The Architect"],
+      "notes": "This task rewards practical validation and restrained normalization logic."
+    },
+    {
+      "slug": "workflow-ticket-machine",
+      "title": "Implement the workflow ticket state machine",
+      "module": "CORE",
+      "feature": "WorkflowStateMachine",
+      "priority": 3,
+      "complexity": "medium",
+      "goal": "Implement assign, start, block, resume, complete, and cancel transitions with immutable updates and clear invalid-transition failures.",
+      "target_file": ".heron/benchmarks/live_tasks/workflow-ticket-machine/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/workflow-ticket-machine/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/workflow-ticket-machine/starter.cjs",
+        ".heron/benchmarks/live_tasks/workflow-ticket-machine/test.cjs",
+        ".heron/benchmarks/live_tasks/workflow-ticket-machine/postcheck-boundary.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Expected transitions succeed with immutable state updates.",
+        "Unsupported transitions fail clearly.",
+        "Boundary checks stay narrow to the declared state machine."
+      ],
+      "verification_commands": [
+        "bash -lc \"node .heron/benchmarks/live_tasks/workflow-ticket-machine/test.cjs && node .heron/benchmarks/live_tasks/workflow-ticket-machine/postcheck-boundary.cjs\""
+      ],
+      "integration_contracts": [
+        "Preserve the advanceTicket(state, action) API and keep returned state/history stable for downstream callers."
+      ],
+      "task_tags": ["workflow", "state-machine", "runtime", "boundary"],
+      "lead_personas": ["The Pragmatist"],
+      "support_personas": ["The Operator", "The Architect"],
+      "notes": "This task rewards reliable transition logic and boundary discipline rather than creative rewrites."
+    },
+    {
+      "slug": "retry-plan-builder",
+      "title": "Build bounded retry plans",
+      "module": "CORE",
+      "feature": "RetryPolicy",
+      "priority": 4,
+      "complexity": "medium",
+      "goal": "Build retry schedules from policy input using bounded exponential growth, preserving clarity around attempts, delays, and validation errors.",
+      "target_file": ".heron/benchmarks/live_tasks/retry-plan-builder/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/retry-plan-builder/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/retry-plan-builder/starter.cjs",
+        ".heron/benchmarks/live_tasks/retry-plan-builder/test.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Schedules grow correctly and respect max delay caps.",
+        "Invalid policy input fails clearly.",
+        "Verification command exits successfully."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/retry-plan-builder/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the buildRetryPlan(policy) API and its { attempts, schedule_ms, total_wait_ms } return shape."
+      ],
+      "task_tags": ["runtime", "retry", "policy", "validation"],
+      "lead_personas": ["The Operator"],
+      "support_personas": ["The Pragmatist", "The Architect"],
+      "notes": "This task rewards disciplined runtime behavior and bounded failure recovery."
+    },
+    {
+      "slug": "schedule-spec-parser",
+      "title": "Parse schedule specs into normalized schedule entries",
+      "module": "PARSER",
+      "feature": "ScheduleSpecParsing",
+      "priority": 5,
+      "complexity": "medium",
+      "goal": "Parse schedule specs like mon-fri@09:00-17:00 into normalized { days, start, end } objects, expanding day ranges and rejecting invalid days and time ranges.",
+      "target_file": ".heron/benchmarks/live_tasks/schedule-spec-parser/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/schedule-spec-parser/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/schedule-spec-parser/starter.cjs",
+        ".heron/benchmarks/live_tasks/schedule-spec-parser/test.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Valid specs parse into normalized ordered day entries.",
+        "Invalid day tokens and invalid time ranges throw helpful errors.",
+        "Verification command exits successfully."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/schedule-spec-parser/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the parseScheduleSpec(spec) API and its normalized array return shape."
+      ],
+      "task_tags": ["parser", "structure", "validation", "modularity"],
+      "lead_personas": ["The Architect"],
+      "support_personas": ["The Pragmatist", "The Maverick"],
+      "notes": "This task should reward clear internal seams without bloating a small parser."
+    },
+    {
+      "slug": "markdown-heading-index",
+      "title": "Index markdown headings into a TOC map",
+      "module": "PARSER",
+      "feature": "MarkdownOutline",
+      "priority": 6,
+      "complexity": "medium",
+      "goal": "Build an index of markdown headings with depth, heading text, and deduplicated slugs while ignoring fenced code blocks.",
+      "target_file": ".heron/benchmarks/live_tasks/markdown-heading-index/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/markdown-heading-index/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/markdown-heading-index/starter.cjs",
+        ".heron/benchmarks/live_tasks/markdown-heading-index/test.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Headings are indexed with correct depth and text.",
+        "Duplicate slugs are numbered deterministically.",
+        "Code-fenced headings are ignored."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/markdown-heading-index/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the buildHeadingIndex(markdown) API and return an ordered heading array."
+      ],
+      "task_tags": ["parser", "markdown", "normalization", "structure"],
+      "lead_personas": ["The Architect"],
+      "support_personas": ["The Maverick", "The Pragmatist"],
+      "notes": "This task rewards structural clarity and careful text parsing over heavy abstractions."
+    },
+    {
+      "slug": "merge-intervals",
+      "title": "Merge sorted and unsorted interval sets safely",
+      "module": "ALGO",
+      "feature": "IntervalMerging",
+      "priority": 7,
+      "complexity": "medium",
+      "goal": "Merge overlapping and touching intervals into normalized ordered output without mutating the caller input.",
+      "target_file": ".heron/benchmarks/live_tasks/merge-intervals/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/merge-intervals/solution.cjs"],
+      "reference_files": [".heron/benchmarks/live_tasks/merge-intervals/test.cjs"],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Output is normalized and ordered.",
+        "Touching and overlapping intervals merge correctly.",
+        "Caller input is not mutated."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/merge-intervals/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the mergeIntervals(intervals) API and return a new merged array."
+      ],
+      "task_tags": ["algorithm", "immutability", "normalization"],
+      "lead_personas": ["The Pragmatist"],
+      "support_personas": ["The Architect", "The Maverick"],
+      "notes": "A good solution should be small, correct, and careful about mutation."
+    },
+    {
+      "slug": "lru-cache",
+      "title": "Implement a stable LRU cache",
+      "module": "ALGO",
+      "feature": "CacheEviction",
+      "priority": 8,
+      "complexity": "medium",
+      "goal": "Implement get and put with correct least-recent eviction and recency updates on both gets and overwrites.",
+      "target_file": ".heron/benchmarks/live_tasks/lru-cache/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/lru-cache/solution.cjs"],
+      "reference_files": [".heron/benchmarks/live_tasks/lru-cache/test.cjs"],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Gets update recency.",
+        "Overwrites update recency.",
+        "Eviction removes the true least-recent item."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/lru-cache/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the LRUCache class API with constructor(capacity), get(key), and put(key, value)."
+      ],
+      "task_tags": ["algorithm", "state", "cache"],
+      "lead_personas": ["The Maverick"],
+      "support_personas": ["The Pragmatist", "The Architect"],
+      "notes": "This task rewards a compact but exact recency model."
+    },
+    {
+      "slug": "dependency-build-order",
+      "title": "Compute dependency build order",
+      "module": "ALGO",
+      "feature": "GraphOrdering",
+      "priority": 9,
+      "complexity": "high",
+      "goal": "Compute a stable dependency order for build steps from nodes and edges while rejecting unknown nodes and cycles clearly.",
+      "target_file": ".heron/benchmarks/live_tasks/dependency-build-order/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/dependency-build-order/solution.cjs"],
+      "reference_files": [
+        ".heron/benchmarks/live_tasks/dependency-build-order/starter.cjs",
+        ".heron/benchmarks/live_tasks/dependency-build-order/test.cjs"
+      ],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Topological ordering is stable and valid.",
+        "Unknown node references fail clearly.",
+        "Cycles are rejected."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/dependency-build-order/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the buildDependencyOrder(nodes, edges) API and return a valid ordered node list."
+      ],
+      "task_tags": ["algorithm", "graph", "ordering", "validation"],
+      "lead_personas": ["The Architect"],
+      "support_personas": ["The Pragmatist", "The Maverick"],
+      "notes": "This task rewards crisp graph reasoning and useful failure messages."
+    },
+    {
+      "slug": "grid-shortest-path",
+      "title": "Find the shortest path through a blocked grid",
+      "module": "ALGO",
+      "feature": "GridTraversal",
+      "priority": 10,
+      "complexity": "high",
+      "goal": "Return the shortest path length from top-left to bottom-right in a blocked grid, handling blocked starts, single-row cases, and unreachable layouts correctly.",
+      "target_file": ".heron/benchmarks/live_tasks/grid-shortest-path/solution.cjs",
+      "edit_scope": [".heron/benchmarks/live_tasks/grid-shortest-path/solution.cjs"],
+      "reference_files": [".heron/benchmarks/live_tasks/grid-shortest-path/test.cjs"],
+      "workspace_seed_files": ["package.json"],
+      "acceptance_checks": [
+        "Reachable paths return the correct shortest distance.",
+        "Blocked starts and unreachable targets return -1.",
+        "The input grid is not mutated."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/live_tasks/grid-shortest-path/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the shortestPathLength(grid) API and return a numeric path length."
+      ],
+      "task_tags": ["algorithm", "graph", "grid", "boundary"],
+      "lead_personas": ["The Pragmatist"],
+      "support_personas": ["The Architect", "The Maverick"],
+      "notes": "This task should reward reliable traversal logic over flashy optimization."
+    }
+  ]
+}

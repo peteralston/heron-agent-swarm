@@ -46,7 +46,7 @@ swarm_personalities:
     benchmark_fit: emerging
     preferred_modes: [mvp, polish]
     benchmark_priority: active
-  - agent: The Empathetic
+  - agent: The Empath
     focus: Operator experience, documentation quality, and API ergonomics.
     roster_status: starter
     benchmark_fit: emerging

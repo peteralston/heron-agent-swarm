@@ -1,0 +1,55 @@
+---
+sprint_id: large-core-six--merge-intervals
+title: Merge sorted and unsorted interval sets safely
+status: completed
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Architect
+  - The Maverick
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 98.2
+  summary: The Pragmatist for large-core-six--merge-intervals passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: manual-review
+  winner: The Pragmatist
+  rounds: 1
+  winner_weighted: 98.2
+  sage_status: pass
+  sage_weighted_total: 98.2
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: advisory
+  log: pending
+  events:
+    - Sage reviewed The Pragmatist in code mode.
+    - Verification pass; Sage pass 98.2.
+winning_candidate: The Pragmatist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Project benchmark: large-core-six
+  - Task slug: merge-intervals
+  - Task tags: algorithm, immutability, normalization
+  - Task packet: .heron/tasks/packets/generated/large-core-six--merge-intervals.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/merge-intervals/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/merge-intervals/test.cjs
+  - Integration contract: Preserve the mergeIntervals(intervals) API and return a new merged array.
+  - Medium benchmark objective: Merge overlapping and touching intervals into normalized ordered output without mutating the caller input.

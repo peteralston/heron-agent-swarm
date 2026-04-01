@@ -131,7 +131,7 @@ Heron no longer treats every persona as equivalent. The active roster is now evi
 - `The Pragmatist`: strong MVP/polish generalist
 - `The Architect`: good for structure-sensitive MVP work
 - `The Maverick`: useful exploratory persona on selected task families
-- `The Empathetic`: polish and caller-facing clarity specialist
+- `The Empath`: polish and caller-facing clarity specialist
 - `The Minimalist`: narrow incumbent-preserving polish specialist
 - `The Operator`: runtime/failure-handling persona
 - `The Formalist`: currently benched after weaker comparative evidence

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -35,6 +36,7 @@ const workspaceRoot = process.env.HERON_WORKSPACE_ROOT
   ? path.resolve(process.env.HERON_WORKSPACE_ROOT)
   : path.resolve(packageDir, "..");
 const heronRoot = path.join(workspaceRoot, ".heron");
+const cjsRequire = createRequire(import.meta.url);
 const activeSprintPointerPath = path.join(heronRoot, "state", "active-sprint.txt");
 const sprintDir = path.join(heronRoot, "sprints", "active");
 const contractsDir = path.join(heronRoot, "specs", "contracts");
@@ -295,6 +297,36 @@ function safeReadText(filePath: string): string {
   }
 }
 
+function readSprintNotesForBenchmarkSprint(workspaceRoot: string, sprintId?: string): string[] {
+  if (!sprintId) {
+    return [];
+  }
+  const sprintPath = path.join(workspaceRoot, ".heron", "sprints", "active", `${sprintId}.yaml`);
+  const content = safeReadText(sprintPath);
+  if (!content) {
+    return [];
+  }
+  const lines = content.split("\n");
+  const notes: string[] = [];
+  let inNotes = false;
+  for (const line of lines) {
+    if (/^notes:\s*$/.test(line)) {
+      inNotes = true;
+      continue;
+    }
+    if (inNotes && /^[A-Za-z_][A-Za-z0-9_]*:\s*/.test(line)) {
+      break;
+    }
+    if (inNotes) {
+      const match = line.match(/^\s*-\s+(.*)$/);
+      if (match) {
+        notes.push((match[1] || "").trim());
+      }
+    }
+  }
+  return notes;
+}
+
 function lineValue(content: string, key: string): string {
   const match = content.match(new RegExp(`^\\s*${key}:\\s*(.+)$`, "m"));
   return match?.[1]?.trim() ?? "";
@@ -384,10 +416,67 @@ type CodeGrade = {
   functionality: number;
   weightedTotal: number;
   summary: string;
+  repairTarget: string;
   testStatus: string;
   testStdout: string;
   testStderr: string;
 };
+
+type HiddenProbeResult = {
+  scoreDelta: number;
+  findings: string[];
+  exactFailure: boolean;
+};
+
+function benchmarkRepairTarget(findings: string[]): string {
+  const joined = findings.join(" | ").toLowerCase();
+  if (!joined) {
+    return "";
+  }
+  if (joined.includes("workflow start transition")) {
+    return "repair target: implement the assigned -> start transition exactly and preserve assignee/history";
+  }
+  if (joined.includes("invalid workflow cancellation")) {
+    return "repair target: reject cancel from in_progress and other unsupported workflow states";
+  }
+  if (joined.includes("workflow state or action input") || joined.includes("mutates")) {
+    return "repair target: stop mutating inputs; return a new result object without changing state or action";
+  }
+  if (joined.includes("wrapped day range")) {
+    return "repair target: reject wrapped day ranges like sun-mon instead of accepting them";
+  }
+  if (joined.includes("equal start/end time range")) {
+    return "repair target: reject equal start/end time ranges such as 10:00-10:00";
+  }
+  if (joined.includes("schedule range expansion")) {
+    return "repair target: expand day ranges into normalized day lists in order";
+  }
+  if (joined.includes("unsupported role validation")) {
+    return "repair target: reject unsupported roles and return a validation error";
+  }
+  if (joined.includes("user normalization")) {
+    return "repair target: normalize email, roles, and profile fields exactly to the expected output shape";
+  }
+  if (joined.includes("blocked-start or row-grid case")) {
+    return "repair target: handle blocked starts and single-row path cases correctly";
+  }
+  if (joined.includes("shortest-path")) {
+    return "repair target: fix shortest-path traversal on the hidden blocked-cell case";
+  }
+  if (joined.includes("one-step-separated intervals")) {
+    return "repair target: do not merge intervals that are separated by a gap";
+  }
+  if (joined.includes("merge ordering/overlap")) {
+    return "repair target: normalize interval order and merge only true overlaps/touching spans";
+  }
+  if (joined.includes("lru recency/update")) {
+    return "repair target: treat updates and gets as recency changes and evict the true least-recent entry";
+  }
+  if (joined.includes("missing")) {
+    return "repair target: restore the required export with the expected module shape";
+  }
+  return `repair target: ${findings[0]}`;
+}
 
 type WorkspaceGrade = {
   passed: boolean;
@@ -425,7 +514,7 @@ function gradeCodeSubmission(input: {
   const craftWeight = typeof rubric.craft === "number" ? rubric.craft : 0.25;
   const functionalityWeight = typeof rubric.functionality === "number" ? rubric.functionality : 0.25;
 
-  const hasTodo = /TODO|throw new Error\(\s*["']TODO/i.test(code);
+  const hasTodo = /\bTODO\b/.test(code) || /throw new Error\(\s*["'`](?:TODO|Not implemented|Unimplemented)/i.test(code);
   const hasExports = /module\.exports\s*=|export\s+(default|const|function|class)/.test(code);
   const hasCliEntrypoint =
     code.startsWith("#!")
@@ -434,6 +523,19 @@ function gradeCodeSubmission(input: {
   const hasRunnableShape = hasExports || hasCliEntrypoint;
   const hasMarkdown = /```/.test(code);
   const lineCount = code.split("\n").length;
+  const commentLineCount = code
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("//") || line.startsWith("/*") || line.startsWith("*"))
+    .length;
+  const commentRatio = lineCount > 0 ? commentLineCount / lineCount : 0;
+  const hasConsoleNoise = /console\.(log|debug|info)\s*\(/.test(code);
+  const copyHeavyMatches = code.match(/JSON\.parse\s*\(\s*JSON\.stringify|structuredClone\s*\(|\.map\s*\(\s*\([^)]*\)\s*=>\s*\[\s*\.\.\.|Array\.from\s*\(|\[\s*\.\.\./g) || [];
+  const copyHeavyCount = copyHeavyMatches.length;
+  const sprintNotes = readSprintNotesForBenchmarkSprint(workspaceRoot, input.sprintId);
+  const narrowRequiredDelta = sprintNotes.some((note) => /This example requires a code change\. A no-op is a fail\./i.test(note));
+  const hiddenProbe = runHiddenBenchmarkProbe(filePath, code);
+  const benchmarkExactFailure = narrowRequiredDelta ? false : hiddenProbe.exactFailure;
 
   let testStatus = "not_run";
   let testStdout = "";
@@ -458,32 +560,52 @@ function gradeCodeSubmission(input: {
   quality += hasRunnableShape ? 10 : -15;
   quality += hasMarkdown ? -10 : 5;
   quality += testStatus === "pass" ? 15 : testStatus === "fail" ? -10 : 0;
+  quality += hasConsoleNoise ? -6 : 0;
+  quality += hiddenProbe.scoreDelta * 0.45;
 
   let craft = 58;
   craft += hasTodo ? -20 : 12;
   craft += hasRunnableShape ? 8 : -10;
   craft += lineCount > 2 && lineCount < 160 ? 10 : 0;
   craft += hasMarkdown ? -8 : 4;
+  craft += commentRatio > 0.2 ? -12 : commentRatio > 0.1 ? -5 : 2;
+  craft += copyHeavyCount >= 3 ? -10 : copyHeavyCount === 2 ? -5 : copyHeavyCount === 0 ? 4 : 0;
+  craft += hasConsoleNoise ? -8 : 2;
+  craft += hiddenProbe.scoreDelta * 0.3;
 
   let originality = 72;
   originality += hasTodo ? -10 : 0;
   originality += lineCount > 8 ? 6 : 0;
   originality += testStatus === "pass" ? 6 : 0;
+  originality += hiddenProbe.scoreDelta > 0 ? 4 : hiddenProbe.scoreDelta < 0 ? -6 : 0;
 
+  functionality += hiddenProbe.scoreDelta * 0.8;
   quality = Math.max(0, Math.min(100, Math.round(quality * 10) / 10));
   originality = Math.max(0, Math.min(100, Math.round(originality * 10) / 10));
   craft = Math.max(0, Math.min(100, Math.round(craft * 10) / 10));
   functionality = Math.max(0, Math.min(100, Math.round(functionality * 10) / 10));
 
-  const weightedTotal = Math.round(
+  const weightedTotalRaw = Math.round(
     (quality * qualityWeight + originality * originalityWeight + craft * craftWeight + functionality * functionalityWeight) * 10
   ) / 10;
-  const passed = testStatus !== "fail" && !hasTodo && hasRunnableShape && !hasMarkdown;
+  const weightedTotal = benchmarkExactFailure
+    ? Math.min(weightedTotalRaw, 49.9)
+    : weightedTotalRaw;
+  const passed = testStatus !== "fail" && !hasTodo && hasRunnableShape && !hasMarkdown && !benchmarkExactFailure;
+  const repairTarget = narrowRequiredDelta
+    ? "repair target: satisfy the declared verification command and required narrow polish delta"
+    : benchmarkRepairTarget(hiddenProbe.findings);
   const summaryParts = [
     input.personaName ? `${input.personaName}` : "",
     input.sprintId ? `for ${input.sprintId}` : "",
     testStatus === "pass" ? "passed verification" : testStatus === "fail" ? "failed verification" : "was not verification-tested",
-    hasTodo ? "and still contains TODO markers" : "with runnable code shape",
+    benchmarkExactFailure
+      ? "but failed hidden benchmark acceptance"
+      : hasTodo
+        ? "and still contains TODO markers"
+        : "with runnable code shape",
+    hiddenProbe.findings.length > 0 && !narrowRequiredDelta ? `signals: ${hiddenProbe.findings.join("; ")}` : narrowRequiredDelta ? "signals: narrow verification example" : "",
+    repairTarget,
   ].filter(Boolean);
 
   return {
@@ -494,10 +616,250 @@ function gradeCodeSubmission(input: {
     functionality,
     weightedTotal,
     summary: summaryParts.join(" "),
+    repairTarget,
     testStatus,
     testStdout,
     testStderr,
   };
+}
+
+function runHiddenBenchmarkProbe(filePath: string, code: string): HiddenProbeResult {
+  const normalized = filePath.split(path.sep).join("/");
+  if (!normalized.includes("/.heron/benchmarks/tasks/")) {
+    return { scoreDelta: 0, findings: [], exactFailure: false };
+  }
+
+  const findings: string[] = [];
+  let scoreDelta = 0;
+  try {
+    const resolvedPath = cjsRequire.resolve(filePath);
+    delete cjsRequire.cache[resolvedPath];
+    const mod = cjsRequire(filePath);
+
+    if (normalized.includes("/merge-intervals/")) {
+      const fn = mod?.mergeIntervals;
+      if (typeof fn !== "function") {
+        return { scoreDelta: -25, findings: ["missing mergeIntervals export"], exactFailure: true };
+      }
+      const input = [[5, 7], [1, 2], [2, 4], [9, 11], [10, 12]];
+      const snapshot = JSON.stringify(input);
+      const result = fn(input);
+      if (JSON.stringify(result) === JSON.stringify([[1, 4], [5, 7], [9, 12]])) {
+        scoreDelta += 8;
+      } else {
+        scoreDelta -= 12;
+        findings.push("misses hidden merge ordering/overlap case");
+      }
+      if (JSON.stringify(input) === snapshot) {
+        scoreDelta += 6;
+      } else {
+        scoreDelta -= 10;
+        findings.push("mutates merge input");
+      }
+      const separated = fn([[1, 2], [3, 4]]);
+      if (JSON.stringify(separated) === JSON.stringify([[1, 2], [3, 4]])) {
+        scoreDelta += 5;
+      } else {
+        scoreDelta -= 9;
+        findings.push("incorrectly merges one-step-separated intervals");
+      }
+    }
+
+    if (normalized.includes("/lru-cache/")) {
+      const Cache = mod?.LRUCache;
+      if (typeof Cache !== "function") {
+        return { scoreDelta: -25, findings: ["missing LRUCache export"], exactFailure: true };
+      }
+      const cache = new Cache(2);
+      cache.put("a", 1);
+      cache.put("b", 2);
+      cache.put("a", 9);
+      cache.put("c", 3);
+      const updateKeepsRecency = cache.get("a") === 9 && cache.get("b") === -1 && cache.get("c") === 3;
+      if (updateKeepsRecency) {
+        scoreDelta += 8;
+      } else {
+        scoreDelta -= 12;
+        findings.push("misses hidden LRU recency/update case");
+      }
+      const cache2 = new Cache(2);
+      cache2.put("x", 1);
+      cache2.put("y", 2);
+      cache2.get("x");
+      cache2.put("z", 3);
+      if (cache2.get("y") === -1 && cache2.get("x") === 1 && cache2.get("z") === 3) {
+        scoreDelta += 6;
+      } else {
+        scoreDelta -= 8;
+        findings.push("misses hidden LRU promotion case");
+      }
+    }
+
+    if (normalized.includes("/grid-shortest-path/")) {
+      const fn = mod?.shortestPathLength;
+      if (typeof fn !== "function") {
+        return { scoreDelta: -25, findings: ["missing shortestPathLength export"], exactFailure: true };
+      }
+      const grid = [
+        [0, 0, 0, 0],
+        [1, 1, 1, 0],
+        [0, 0, 0, 0],
+      ];
+      const snapshot = JSON.stringify(grid);
+      if (fn(grid) === 5) {
+        scoreDelta += 8;
+      } else {
+        scoreDelta -= 12;
+        findings.push("misses hidden shortest-path case");
+      }
+      if (fn([[1]]) === -1 && fn([[0, 1, 0, 0]]) === 3) {
+        scoreDelta += 5;
+      } else {
+        scoreDelta -= 7;
+        findings.push("misses blocked-start or row-grid case");
+      }
+      if (JSON.stringify(grid) === snapshot) {
+        scoreDelta += 5;
+      } else {
+        scoreDelta -= 8;
+        findings.push("mutates grid input");
+      }
+    }
+
+    if (normalized.includes("/workflow-ticket-machine/")) {
+      const fn = mod?.advanceTicket;
+      if (typeof fn !== "function") {
+        return { scoreDelta: -25, findings: ["missing advanceTicket export"], exactFailure: true };
+      }
+      const state = { status: "assigned", assignee: "pete", history: ["assigned:pete"] };
+      const action = { type: "start" };
+      const stateSnapshot = JSON.stringify(state);
+      const actionSnapshot = JSON.stringify(action);
+      const started = fn(state, action);
+      if (
+        JSON.stringify(started) === JSON.stringify({
+          status: "in_progress",
+          assignee: "pete",
+          history: ["assigned:pete", "started"],
+        })
+      ) {
+        scoreDelta += 8;
+      } else {
+        scoreDelta -= 12;
+        findings.push("misses hidden workflow start transition");
+      }
+      if (JSON.stringify(state) === stateSnapshot && JSON.stringify(action) === actionSnapshot) {
+        scoreDelta += 6;
+      } else {
+        scoreDelta -= 10;
+        findings.push("mutates workflow state or action input");
+      }
+      try {
+        fn({ status: "in_progress", assignee: "pete", history: [] }, { type: "cancel" });
+        scoreDelta -= 10;
+        findings.push("allows hidden invalid workflow cancellation");
+      } catch {
+        scoreDelta += 5;
+      }
+    }
+
+    if (normalized.includes("/schedule-spec-parser/")) {
+      const fn = mod?.parseScheduleSpec;
+      if (typeof fn !== "function") {
+        return { scoreDelta: -25, findings: ["missing parseScheduleSpec export"], exactFailure: true };
+      }
+      const result = fn("mon-wed@09:00-11:00, fri@13:30-15:00");
+      if (
+        JSON.stringify(result) === JSON.stringify([
+          { days: ["mon", "tue", "wed"], start: "09:00", end: "11:00" },
+          { days: ["fri"], start: "13:30", end: "15:00" },
+        ])
+      ) {
+        scoreDelta += 8;
+      } else {
+        scoreDelta -= 12;
+        findings.push("misses hidden schedule range expansion case");
+      }
+      try {
+        fn("thu@10:00-10:00");
+        scoreDelta -= 10;
+        findings.push("accepts invalid equal start/end time range");
+      } catch {
+        scoreDelta += 5;
+      }
+      try {
+        fn("sun-mon@08:00-09:00");
+        scoreDelta -= 8;
+        findings.push("accepts invalid wrapped day range");
+      } catch {
+        scoreDelta += 4;
+      }
+    }
+
+    if (normalized.includes("/normalize-user-request/")) {
+      const fn = mod?.normalizeCreateUserRequest;
+      if (typeof fn !== "function") {
+        return { scoreDelta: -25, findings: ["missing normalizeCreateUserRequest export"], exactFailure: true };
+      }
+      const input = {
+        email: "  ADA@example.com ",
+        roles: ["viewer", "admin", "viewer"],
+        profile: {
+          bio: "  hello  ",
+        },
+      };
+      const snapshot = JSON.stringify(input);
+      const normalizedUser = fn(input);
+      if (
+        JSON.stringify(normalizedUser) === JSON.stringify({
+          ok: true,
+          value: {
+            email: "ada@example.com",
+            display_name: "",
+            roles: ["admin", "viewer"],
+            profile: {
+              bio: "hello",
+              marketing_opt_in: false,
+            },
+          },
+          errors: [],
+        })
+      ) {
+        scoreDelta += 8;
+      } else {
+        scoreDelta -= 12;
+        findings.push("misses hidden user normalization case");
+      }
+      if (JSON.stringify(input) === snapshot) {
+        scoreDelta += 6;
+      } else {
+        scoreDelta -= 10;
+        findings.push("mutates user request input");
+      }
+      const invalidUser = fn({ email: "x@example.com", roles: ["owner"] });
+      if (
+        invalidUser
+        && invalidUser.ok === false
+        && Array.isArray(invalidUser.errors)
+        && invalidUser.errors.includes("roles contains unsupported role: owner")
+      ) {
+        scoreDelta += 5;
+      } else {
+        scoreDelta -= 8;
+        findings.push("misses hidden unsupported role validation");
+      }
+    }
+  } catch (error) {
+    scoreDelta -= 10;
+    findings.push(`hidden probe error: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  if (/sort\s*\(/.test(code) && !/slice\(\)\.sort|Array\.from\([^)]*\)\.sort|\[\s*\.\.\.[^\]]+\]\.sort/.test(code)) {
+    scoreDelta -= 4;
+    findings.push("possible in-place sort mutation");
+  }
+
+  return { scoreDelta, findings, exactFailure: findings.length > 0 };
 }
 
 function buildCodeGradeInput(args: {
@@ -947,6 +1309,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             `weighted_total=${grade.weightedTotal}`,
             `test_status=${grade.testStatus}`,
             `summary=${grade.summary}`,
+            `repair_target=${grade.repairTarget || "none"}`,
             `test_stdout=${grade.testStdout.replace(/\s+/g, " ").slice(0, 240) || "none"}`,
             `test_stderr=${grade.testStderr.replace(/\s+/g, " ").slice(0, 240) || "none"}`,
           ].join("\n"),

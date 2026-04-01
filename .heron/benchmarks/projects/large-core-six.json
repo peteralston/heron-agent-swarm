@@ -1,0 +1,280 @@
+{
+  "id": "large-core-six",
+  "title": "Large six-task benchmark project",
+  "module": "BENCH",
+  "complexity": "high",
+  "functional_retries": 3,
+  "polish_passes": 1,
+  "sprint_iterations": 36,
+  "workspace_mode": "vacuum",
+  "notes": "Larger benchmark integration path spanning algorithmic, parser, API, and workflow tasks for full Heron task routing.",
+  "tasks": [
+    {
+      "slug": "normalize-user-request",
+      "title": "Normalize create-user requests predictably",
+      "module": "API",
+      "feature": "InputNormalization",
+      "priority": 1,
+      "complexity": "medium",
+      "goal": "Implement a predictable normalizer for create-user input that returns the documented { ok, value, errors } shape and rejects malformed top-level input cleanly.",
+      "target_file": ".heron/benchmarks/tasks/normalize-user-request/solution.cjs",
+      "edit_scope": [
+        ".heron/benchmarks/tasks/normalize-user-request/solution.cjs"
+      ],
+      "reference_files": [
+        ".heron/benchmarks/tasks/normalize-user-request/starter.cjs",
+        ".heron/benchmarks/tasks/normalize-user-request/test.cjs",
+        ".heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs"
+      ],
+      "workspace_seed_files": [
+        "package.json"
+      ],
+      "acceptance_checks": [
+        "Valid inputs normalize into the documented value shape.",
+        "Malformed top-level input is rejected without throwing.",
+        "Verification commands pass cleanly."
+      ],
+      "verification_commands": [
+        "bash -lc \"node .heron/benchmarks/tasks/normalize-user-request/test.cjs && node .heron/benchmarks/tasks/normalize-user-request/postcheck-top-level.cjs\""
+      ],
+      "integration_contracts": [
+        "Preserve the public normalizeCreateUserRequest(input) API and the { ok, value, errors } result contract."
+      ],
+      "task_tags": [
+        "validation",
+        "api",
+        "failure-handling",
+        "clarity"
+      ],
+      "lead_personas": [
+        "The Pragmatist"
+      ],
+      "support_personas": [
+        "The Operator",
+        "The Empath"
+      ],
+      "notes": "A good winner should be robust at the boundary without turning the normalizer into a framework."
+    },
+    {
+      "slug": "workflow-ticket-machine",
+      "title": "Implement the workflow ticket state machine",
+      "module": "CORE",
+      "feature": "WorkflowStateMachine",
+      "priority": 2,
+      "complexity": "medium",
+      "goal": "Implement assign, start, block, resume, complete, and cancel transitions with immutable updates and clear invalid-transition failures.",
+      "target_file": ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs",
+      "edit_scope": [
+        ".heron/benchmarks/tasks/workflow-ticket-machine/solution.cjs"
+      ],
+      "reference_files": [
+        ".heron/benchmarks/tasks/workflow-ticket-machine/starter.cjs",
+        ".heron/benchmarks/tasks/workflow-ticket-machine/test.cjs",
+        ".heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs"
+      ],
+      "workspace_seed_files": [
+        "package.json"
+      ],
+      "acceptance_checks": [
+        "Expected transitions succeed with immutable state updates.",
+        "Unsupported transitions fail clearly.",
+        "Boundary checks stay narrow to the declared state machine."
+      ],
+      "verification_commands": [
+        "bash -lc \"node .heron/benchmarks/tasks/workflow-ticket-machine/test.cjs && node .heron/benchmarks/tasks/workflow-ticket-machine/postcheck-boundary.cjs\""
+      ],
+      "integration_contracts": [
+        "Preserve the advanceTicket(state, action) API and keep returned state/history stable for downstream callers."
+      ],
+      "task_tags": [
+        "workflow",
+        "state-machine",
+        "runtime",
+        "boundary"
+      ],
+      "lead_personas": [
+        "The Pragmatist"
+      ],
+      "support_personas": [
+        "The Operator",
+        "The Architect"
+      ],
+      "notes": "This task rewards reliable transition logic and boundary discipline rather than creative rewrites."
+    },
+    {
+      "slug": "schedule-spec-parser",
+      "title": "Parse schedule specs into normalized schedule entries",
+      "module": "PARSER",
+      "feature": "ScheduleSpecParsing",
+      "priority": 3,
+      "complexity": "medium",
+      "goal": "Parse schedule specs like mon-fri@09:00-17:00 into normalized { days, start, end } objects, expanding day ranges and rejecting invalid days and time ranges.",
+      "target_file": ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs",
+      "edit_scope": [
+        ".heron/benchmarks/tasks/schedule-spec-parser/solution.cjs"
+      ],
+      "reference_files": [
+        ".heron/benchmarks/tasks/schedule-spec-parser/starter.cjs",
+        ".heron/benchmarks/tasks/schedule-spec-parser/test.cjs"
+      ],
+      "workspace_seed_files": [
+        "package.json"
+      ],
+      "acceptance_checks": [
+        "Valid specs parse into normalized ordered day entries.",
+        "Invalid day tokens and invalid time ranges throw helpful errors.",
+        "Verification command exits successfully."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/tasks/schedule-spec-parser/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the parseScheduleSpec(spec) API and its normalized array return shape."
+      ],
+      "task_tags": [
+        "parser",
+        "structure",
+        "validation",
+        "modularity"
+      ],
+      "lead_personas": [
+        "The Architect"
+      ],
+      "support_personas": [
+        "The Pragmatist",
+        "The Maverick"
+      ],
+      "notes": "This task should reward clear internal seams without bloating a small parser."
+    },
+    {
+      "slug": "merge-intervals",
+      "title": "Merge sorted and unsorted interval sets safely",
+      "module": "ALGO",
+      "feature": "IntervalMerging",
+      "priority": 4,
+      "complexity": "medium",
+      "goal": "Merge overlapping and touching intervals into normalized ordered output without mutating the caller input.",
+      "target_file": ".heron/benchmarks/tasks/merge-intervals/solution.cjs",
+      "edit_scope": [
+        ".heron/benchmarks/tasks/merge-intervals/solution.cjs"
+      ],
+      "reference_files": [
+        ".heron/benchmarks/tasks/merge-intervals/test.cjs"
+      ],
+      "workspace_seed_files": [
+        "package.json"
+      ],
+      "acceptance_checks": [
+        "Output is normalized and ordered.",
+        "Touching and overlapping intervals merge correctly.",
+        "Caller input is not mutated."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/tasks/merge-intervals/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the mergeIntervals(intervals) API and return a new merged array."
+      ],
+      "task_tags": [
+        "algorithm",
+        "immutability",
+        "normalization"
+      ],
+      "lead_personas": [
+        "The Pragmatist"
+      ],
+      "support_personas": [
+        "The Architect",
+        "The Maverick"
+      ],
+      "notes": "A good solution should be small, correct, and careful about mutation."
+    },
+    {
+      "slug": "lru-cache",
+      "title": "Implement a stable LRU cache",
+      "module": "ALGO",
+      "feature": "CacheEviction",
+      "priority": 5,
+      "complexity": "medium",
+      "goal": "Implement get and put with correct least-recent eviction and recency updates on both gets and overwrites.",
+      "target_file": ".heron/benchmarks/tasks/lru-cache/solution.cjs",
+      "edit_scope": [
+        ".heron/benchmarks/tasks/lru-cache/solution.cjs"
+      ],
+      "reference_files": [
+        ".heron/benchmarks/tasks/lru-cache/test.cjs"
+      ],
+      "workspace_seed_files": [
+        "package.json"
+      ],
+      "acceptance_checks": [
+        "Gets update recency.",
+        "Overwrites update recency.",
+        "Eviction removes the true least-recent item."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/tasks/lru-cache/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the LRUCache class API with constructor(capacity), get(key), and put(key, value)."
+      ],
+      "task_tags": [
+        "algorithm",
+        "state",
+        "cache"
+      ],
+      "lead_personas": [
+        "The Maverick"
+      ],
+      "support_personas": [
+        "The Pragmatist",
+        "The Architect"
+      ],
+      "notes": "This task rewards a compact but exact recency model."
+    },
+    {
+      "slug": "grid-shortest-path",
+      "title": "Find the shortest path through a blocked grid",
+      "module": "ALGO",
+      "feature": "GridTraversal",
+      "priority": 6,
+      "complexity": "high",
+      "goal": "Return the shortest path length from top-left to bottom-right in a blocked grid, handling blocked starts, single-row cases, and unreachable layouts correctly.",
+      "target_file": ".heron/benchmarks/tasks/grid-shortest-path/solution.cjs",
+      "edit_scope": [
+        ".heron/benchmarks/tasks/grid-shortest-path/solution.cjs"
+      ],
+      "reference_files": [
+        ".heron/benchmarks/tasks/grid-shortest-path/test.cjs"
+      ],
+      "workspace_seed_files": [
+        "package.json"
+      ],
+      "acceptance_checks": [
+        "Reachable paths return the correct shortest distance.",
+        "Blocked starts and unreachable targets return -1.",
+        "The input grid is not mutated."
+      ],
+      "verification_commands": [
+        "node .heron/benchmarks/tasks/grid-shortest-path/test.cjs"
+      ],
+      "integration_contracts": [
+        "Preserve the shortestPathLength(grid) API and return a numeric path length."
+      ],
+      "task_tags": [
+        "algorithm",
+        "graph",
+        "grid",
+        "boundary"
+      ],
+      "lead_personas": [
+        "The Pragmatist"
+      ],
+      "support_personas": [
+        "The Architect",
+        "The Maverick"
+      ],
+      "notes": "This task should reward reliable traversal logic over flashy optimization."
+    }
+  ]
+}

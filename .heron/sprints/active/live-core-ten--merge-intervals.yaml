@@ -1,0 +1,83 @@
+---
+sprint_id: live-core-ten--merge-intervals
+title: Merge sorted and unsorted interval sets safely
+status: acceptance
+round: 6
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Architect
+  - The Maverick
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 97.6
+  summary: The Pragmatist for live-core-ten--merge-intervals passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: mvp
+  winner: The Pragmatist
+  rounds: 6
+  winner_weighted: 97.6
+  sage_status: pass
+  sage_weighted_total: 97.6
+  critic_status: skipped
+  critic_weighted_total: 0
+  critic_policy: advisory
+  log: .heron/logs/agents/live-core-ten--merge-intervals-swarm-2026-03-31T23-20-33-571Z.json
+  events:
+    - Winner The Pragmatist finished mvp at 97.6.
+    - Sage pass 97.6 in code mode.
+    - Critic skipped 0 policy=advisory.
+    - Rounds 6; MVP personas The Pragmatist, The Architect, The Maverick.
+    - Log .heron/logs/agents/live-core-ten--merge-intervals-swarm-2026-03-31T23-20-33-571Z.json.
+  started_at: 2026-03-31T23:09:12.682Z
+winning_candidate: The Pragmatist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Swarm round: phase=mvp phase_index=3 round=2 personas=The Pragmatist, The Architect, The Maverick pass=2/3 best=The Architect pass 97.6
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=2 review=fail weighted=67 mode=code critic=skipped
+  - Swarm round: phase=mvp phase_index=3 round=1 personas=The Pragmatist, The Architect, The Maverick pass=3/3 best=The Pragmatist pass 97.6
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=1 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm round: phase=mvp phase_index=2 round=2 personas=The Pragmatist, The Architect, The Maverick pass=3/3 best=The Architect pass 97.6
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=2 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm round: phase=mvp phase_index=2 round=1 personas=The Pragmatist, The Architect, The Maverick pass=3/3 best=The Maverick pass 97.6
+  - Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm round: phase=mvp phase_index=1 round=2 personas=The Pragmatist, The Architect, The Maverick pass=3/3 best=The Pragmatist pass 97.6
+  - Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=2 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm round: phase=mvp phase_index=1 round=1 personas=The Pragmatist, The Architect, The Maverick pass=3/3 best=The Pragmatist pass 97.6
+  - Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=pass weighted=96.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Project benchmark: live-core-ten
+  - Task slug: merge-intervals
+  - Task tags: algorithm, immutability, normalization
+  - Task packet: .heron/tasks/packets/generated/live-core-ten--merge-intervals.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/live_tasks/merge-intervals/solution.cjs
+  - Verification command: node .heron/benchmarks/live_tasks/merge-intervals/test.cjs
+  - Integration contract: Preserve the mergeIntervals(intervals) API and return a new merged array.
+  - Medium benchmark objective: Merge overlapping and touching intervals into normalized ordered output without mutating the caller input.

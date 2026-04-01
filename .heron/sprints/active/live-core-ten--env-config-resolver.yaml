@@ -1,0 +1,99 @@
+---
+sprint_id: live-core-ten--env-config-resolver
+title: Resolve environment config safely
+status: acceptance
+round: 6
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Operator
+  - The Architect
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 97.6
+  summary: The Operator for live-core-ten--env-config-resolver passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: mvp
+  winner: The Operator
+  rounds: 6
+  winner_weighted: 97.6
+  sage_status: pass
+  sage_weighted_total: 97.6
+  critic_status: skipped
+  critic_weighted_total: 0
+  critic_policy: advisory
+  log: .heron/logs/agents/live-core-ten--env-config-resolver-swarm-2026-03-31T21-59-18-951Z.json
+  events:
+    - Winner The Operator finished mvp at 97.6.
+    - Sage pass 97.6 in code mode.
+    - Critic skipped 0 policy=advisory.
+    - Rounds 6; MVP personas The Pragmatist, The Operator, The Architect.
+    - Log .heron/logs/agents/live-core-ten--env-config-resolver-swarm-2026-03-31T21-59-18-951Z.json.
+  started_at: 2026-03-31T21:41:14.006Z
+winning_candidate: The Operator
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Swarm run failure: The Pragmatist phase=mvp phase_index=3 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-3/the-pragmatist/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm run failure: The Architect phase=mvp phase_index=3 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-3/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm round: phase=mvp phase_index=3 round=2 personas=The Pragmatist, The Operator, The Architect pass=3/3 best=The Architect pass 97.6
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=2 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=2 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm run failure: The Architect phase=mvp phase_index=3 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-3/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm run failure: The Operator phase=mvp phase_index=3 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-3/the-operator/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm round: phase=mvp phase_index=3 round=1 personas=The Pragmatist, The Operator, The Architect pass=3/3 best=The Architect pass 97.6
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm run failure: The Architect phase=mvp phase_index=2 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-2/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm round: phase=mvp phase_index=2 round=2 personas=The Pragmatist, The Operator, The Architect pass=3/3 best=The Architect pass 97.6
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm run failure: The Architect phase=mvp phase_index=2 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-2/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm run failure: The Operator phase=mvp phase_index=2 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-2/the-operator/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
+  - Swarm round: phase=mvp phase_index=2 round=1 personas=The Pragmatist, The Operator, The Architect pass=3/3 best=The Architect pass 97.6
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm round: phase=mvp phase_index=1 round=2 personas=The Pragmatist, The Operator, The Architect pass=3/3 best=The Operator pass 97.6
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=pass weighted=95.9 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
+  - Swarm run failure: The Operator phase=mvp phase_index=1 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-env-config-resolver/mvp-1/the-operator/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=fail weighted=45.3
+  - Swarm round: phase=mvp phase_index=1 round=1 personas=The Pragmatist, The Operator, The Architect pass=1/3 best=The Pragmatist pass 97.6
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
+  - Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=fail weighted=45.3 mode=code critic=skipped
+  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=fail weighted=66.2 mode=code critic=skipped
+  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
+  - Project benchmark: live-core-ten
+  - Task slug: env-config-resolver
+  - Task tags: api, configuration, validation, runtime
+  - Task packet: .heron/tasks/packets/generated/live-core-ten--env-config-resolver.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/live_tasks/env-config-resolver/solution.cjs
+  - Verification command: node .heron/benchmarks/live_tasks/env-config-resolver/test.cjs
+  - Integration contract: Preserve the resolveEnvConfig(input) API and its normalized config return shape.
+  - Medium benchmark objective: Resolve service config from env-shaped input with defaults, type coercion, and validation for service name, region, port, and debug.

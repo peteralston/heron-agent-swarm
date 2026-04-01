@@ -129,7 +129,7 @@ Prioritizes "it just works" logic and robust error handling.
 The Maverick
 "Creative disruption."
 Seeks unique, non-linear solutions to complex bottlenecks.
-The Empathetic
+The Empath
 "Code is for people."
 Focuses on UX, API ergonomics, and clear documentation.
 The Formalist
@@ -219,7 +219,7 @@ Robust error handling and meeting the spec.
 The Maverick
 "Creative disruption."
 Unique, non-obvious problem-solving.
-The Empathetic
+The Empath
 "Code is for people."
 UX, API ergonomics, and clear documentation.
 The Formalist
@@ -267,7 +267,7 @@ YAML
 
 
 ```yaml
----sprint_session:  constraints:    min_rounds: 1          # Acceptance round    [cite_start]max_rounds: 5          # Limit on Sage iteration loops to prevent infinite loops [cite: 36]    min_budget_tokens: 100k    max_budget_tokens: 5M  # Global cap for the Flagship/Swarm combined    [cite_start]concurrency_limit: 6   # Number of bots sprinting side-by-side [cite: 13]    optimization:    engine: 'turboquant'    batching: 'continuous'    [cite_start]target_context_tokens: 4096 # Strict limit to prevent context anxiety [cite: 16, 17][cite_start]spec_sections: # Structure for Heron (Manager) to define tasks [cite: 22, 24]  - section: "## Objective"    description: "The core functionality to be implemented. State the requirement, not the method."  - section: "## Technical Contract"    description: "Specific constraints: Types, interfaces, performance benchmarks, and memory safety requirements."  - section: "## Sage Grading Weights"    description: "Define importance (0-1) for Quality, Originality, Craft, and Functionality for this specific task."  - section: "## Reference Guidelines"    [cite_start]description: "Paths to markdown best-practice docs (e.g., Rust, Python, Back End)." [cite: 18, 19]swarm_personalities: # The philosophical archetypes for the Qwen 3.5 27B bots  - agent: "The Minimalist"    focus: "Code legibility, dependency reduction, and shortest-path logic."  - agent: "The Architect"    focus: "Scalability, modularity, and future-proofing the integration."  - agent: "The Pragmatist"    focus: "Resilience, robust error handling, and 'it-just-works' stability."  - agent: "The Maverick"    focus: "Creative, non-linear solutions and unique technical optimizations."  - agent: "The Empathetic"    focus: "UX, API ergonomics, and human-readable documentation."  - agent: "The Formalist"    focus: "Type-safety, mathematical logic, and provable correctness."[cite_start]the_sage: # Adversarial QA & Integration gate [cite: 27, 44]  [cite_start]model: 'qwen-27b-moe' # Or Flagship fallback [cite: 29, 31]  tools:    - [cite_start]'playwright_mcp'  # For full-app evaluation [cite: 44]    - 'linter_suite'    - 'type_checker'  [cite_start]adversarial_mode: 'contract_negotiation' # Ensures bot truly gives a solid attempt [cite: 39]paths:  sprints: .heron/sprints/  spec_kits: .heron/specs/  [cite_start]honcho_memory: .heron/memory/honcho/ [cite: 48]  playwright_artifacts: .heron/qa/playwright/  agent_logs: .heron/logs/agents/
+---sprint_session:  constraints:    min_rounds: 1          # Acceptance round    [cite_start]max_rounds: 5          # Limit on Sage iteration loops to prevent infinite loops [cite: 36]    min_budget_tokens: 100k    max_budget_tokens: 5M  # Global cap for the Flagship/Swarm combined    [cite_start]concurrency_limit: 6   # Number of bots sprinting side-by-side [cite: 13]    optimization:    engine: 'turboquant'    batching: 'continuous'    [cite_start]target_context_tokens: 4096 # Strict limit to prevent context anxiety [cite: 16, 17][cite_start]spec_sections: # Structure for Heron (Manager) to define tasks [cite: 22, 24]  - section: "## Objective"    description: "The core functionality to be implemented. State the requirement, not the method."  - section: "## Technical Contract"    description: "Specific constraints: Types, interfaces, performance benchmarks, and memory safety requirements."  - section: "## Sage Grading Weights"    description: "Define importance (0-1) for Quality, Originality, Craft, and Functionality for this specific task."  - section: "## Reference Guidelines"    [cite_start]description: "Paths to markdown best-practice docs (e.g., Rust, Python, Back End)." [cite: 18, 19]swarm_personalities: # The philosophical archetypes for the Qwen 3.5 27B bots  - agent: "The Minimalist"    focus: "Code legibility, dependency reduction, and shortest-path logic."  - agent: "The Architect"    focus: "Scalability, modularity, and future-proofing the integration."  - agent: "The Pragmatist"    focus: "Resilience, robust error handling, and 'it-just-works' stability."  - agent: "The Maverick"    focus: "Creative, non-linear solutions and unique technical optimizations."  - agent: "The Empath"    focus: "UX, API ergonomics, and human-readable documentation."  - agent: "The Formalist"    focus: "Type-safety, mathematical logic, and provable correctness."[cite_start]the_sage: # Adversarial QA & Integration gate [cite: 27, 44]  [cite_start]model: 'qwen-27b-moe' # Or Flagship fallback [cite: 29, 31]  tools:    - [cite_start]'playwright_mcp'  # For full-app evaluation [cite: 44]    - 'linter_suite'    - 'type_checker'  [cite_start]adversarial_mode: 'contract_negotiation' # Ensures bot truly gives a solid attempt [cite: 39]paths:  sprints: .heron/sprints/  spec_kits: .heron/specs/  [cite_start]honcho_memory: .heron/memory/honcho/ [cite: 48]  playwright_artifacts: .heron/qa/playwright/  agent_logs: .heron/logs/agents/
 Key Expansions for the Swarm
 ```
 sprint_session: Unlike the boardroom's time-based meeting, Heron is task-based. I added max_rounds to control the Sage's adversarial feedback loop and concurrency_limit to manage your DGX Spark's batching capacity.
@@ -283,14 +283,14 @@ Would you like me to generate a secondary YAML for the Honcho Memory configurati
 ## Heron Configuration and Persona Drafting
 
 
-To align with the "One YAML" design philosophy and the visual requirements for the TUI, the configuration now includes aesthetic metadata and explicit paths to the philosophical persona files.
+To align with the "One YAML" design philosophy and the visual requirements for the TUI, the configuration now includes aesthetic metadata and explicit paths to the philosophical bot persona files.
 1. Heron System Master Configuration (heron-config.yaml)
-This file provides complete control over the swarm's guardrails, TUI appearance, and the location of every agent's "soul" (their markdown persona).
+This file provides complete control over the swarm's guardrails, TUI appearance, and the location of every agent's "soul" (their markdown bot persona).
 
 YAML
 
 
----sprint_guardrails:  constraints:    min_rounds: 1    max_rounds: 5    min_budget: $1    max_budget: $10    max_context_tokens: 4096 # Essential to prevent context anxiety  editor: 'code'paths:  briefs: .heron/specs/briefs/  sprints: .heron/sprints/active/  memos: .heron/retrospectives/memos/  agents: .heron/personas/swarm:  - name: "The Minimalist"    path: .heron/personas/minimalist.md    color: "#ff7edb" # Pink - Visibility in TUI    focus: "Code legibility & dependency reduction"  - name: "The Architect"    path: .heron/personas/architect.md    color: "#fede5d" # Yellow    focus: "Scalability & modularity"  - name: "The Pragmatist"    path: .heron/personas/pragmatist.md    color: "#ff6e96" # Red    focus: "Resilience & stability"  - name: "The Maverick"    path: .heron/personas/maverick.md    color: "#ff9e64" # Orange    focus: "Creative, non-linear solutions"  - name: "The Empathetic"    path: .heron/personas/empathetic.md    color: "#7edbff" # Cyan    focus: "UX & documentation"  - name: "The Formalist"    path: .heron/personas/formalist.md    color: "#a9ff7e" # Green    focus: "Type-safety & correctness"sage:  name: "The Sage"  path: .heron/personas/sage.md  color: "#bb9af7" # Purple  adversarial_mode: 'contract_negotiation'
+---sprint_guardrails:  constraints:    min_rounds: 1    max_rounds: 5    min_budget: $1    max_budget: $10    max_context_tokens: 4096 # Essential to prevent context anxiety  editor: 'code'paths:  briefs: .heron/specs/briefs/  sprints: .heron/sprints/active/  memos: .heron/retrospectives/memos/  agents: .heron/personas/swarm:  - name: "The Minimalist"    path: .heron/personas/minimalist.md    color: "#ff7edb" # Pink - Visibility in TUI    focus: "Code legibility & dependency reduction"  - name: "The Architect"    path: .heron/personas/architect.md    color: "#fede5d" # Yellow    focus: "Scalability & modularity"  - name: "The Pragmatist"    path: .heron/personas/pragmatist.md    color: "#ff6e96" # Red    focus: "Resilience & stability"  - name: "The Maverick"    path: .heron/personas/maverick.md    color: "#ff9e64" # Orange    focus: "Creative, non-linear solutions"  - name: "The Empath"    path: .heron/personas/empathetic.md    color: "#7edbff" # Cyan    focus: "UX & documentation"  - name: "The Formalist"    path: .heron/personas/formalist.md    color: "#a9ff7e" # Green    focus: "Type-safety & correctness"sage:  name: "The Sage"  path: .heron/personas/sage.md  color: "#bb9af7" # Purple  adversarial_mode: 'contract_negotiation'
 2. Heron-Honcho Benchmark Interview Command
 Heron uses this command to query the Honcho memory system for past performance data before starting a new interview. This ensures the benchmarks provided to the swarm are grounded in actual historical results from your DGX Spark.
 
@@ -301,7 +301,7 @@ Bash
 Implementation Highlights
 Time & Budget Guardrails: Integrated at the top level to constrain how much flagship inference or local compute time a single TUP can consume.
 Visual TUI Mapping: The color fields allow the TypeScript TUI to render pixel-perfect, color-coded status bars for each bot, matching the aesthetic of the CEO/Boardroom visualization.
-Persona Paths: By moving agent identities to individual markdown files, the 4k context limit is easier to maintain—the harness only injects the relevant persona for that specific "vacuum" sprint.
+Bot Persona Paths: By moving agent identities to individual markdown files, the 4k context limit is easier to maintain—the harness only injects the relevant bot persona for that specific "vacuum" sprint.
 Would you like me to draft the Markdown Personas for "The Minimalist" and "The Maverick" to populate the paths defined in your YAML?
 
 
@@ -324,7 +324,7 @@ The Minimalist (Legibility/Efficiency)
 The Architect (Scalability/Modularity)
 The Pragmatist (Resilience/Speed)
 The Maverick (Creative/Non-linear)
-The Empathetic (UX/API Ergonomics)
+The Empath (UX/API Ergonomics)
 The Formalist (Safety/Type-correctness) 4. The Definition of Done: Beyond passing the Sage's linter and type-checkers, what specific behavioral outcome confirms this project is complete?
 Integration Specifics: Are there existing modules or external APIs this swarm must respect or interface with from the start?
 "Once you provide these, I will generate the full Spec Kit and begin the first side-by-side sprint with the swarm."
@@ -553,7 +553,7 @@ FAIL
 
 5 Errors (Unsafe)
 
-The Empathetic
+The Empath
 
 PASS
 
@@ -717,7 +717,7 @@ Generate the initial YAML configuration and the Markdown guideline directory.
 Bash
 
 
-# Create the project structuremkdir -p ~/heron/config ~/heron/guidelines# Generate a starter YAML config for the 6 philosophical botscat <<EOF > ~/heron/config/swarm_config.yamlswarm:  model: "Qwen-3.5-27B"  optimization: "turboquant"  batching: "continuous"  context_window: 4096  bots:    - name: "The Minimalist"    - name: "The Architect"    - name: "The Pragmatist"    - name: "The Maverick"    - name: "The Empathetic"    - name: "The Formalist"EOF# Initialize the guideline documentstouch ~/heron/guidelines/{rust,python,backend,frontend,ds_best_practices}.md
+# Create the project structuremkdir -p ~/heron/config ~/heron/guidelines# Generate a starter YAML config for the 6 philosophical botscat <<EOF > ~/heron/config/swarm_config.yamlswarm:  model: "Qwen-3.5-27B"  optimization: "turboquant"  batching: "continuous"  context_window: 4096  bots:    - name: "The Minimalist"    - name: "The Architect"    - name: "The Pragmatist"    - name: "The Maverick"    - name: "The Empath"    - name: "The Formalist"EOF# Initialize the guideline documentstouch ~/heron/guidelines/{rust,python,backend,frontend,ds_best_practices}.md
 4. TUI Development Environment
 Set up the TypeScript environment for the pixel-perfect terminal interface.
 

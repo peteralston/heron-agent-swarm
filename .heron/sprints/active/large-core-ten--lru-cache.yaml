@@ -1,0 +1,55 @@
+---
+sprint_id: large-core-ten--lru-cache
+title: Implement a stable LRU cache
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Maverick
+support_personas:
+  - The Pragmatist
+  - The Architect
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 98.2
+  summary: The Maverick for large-core-ten--lru-cache passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: manual-review
+  winner: The Maverick
+  rounds: 1
+  winner_weighted: 98.2
+  sage_status: pass
+  sage_weighted_total: 98.2
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - Sage reviewed The Maverick in code mode.
+    - Verification pass; Sage pass 98.2.
+winning_candidate: The Maverick
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Project benchmark: large-core-ten
+  - Task slug: lru-cache
+  - Task tags: algorithm, state, cache
+  - Task packet: .heron/tasks/packets/generated/large-core-ten--lru-cache.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/lru-cache/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/lru-cache/test.cjs
+  - Integration contract: Preserve the LRUCache class API with constructor(capacity), get(key), and put(key, value).
+  - Medium benchmark objective: Implement get and put with correct least-recent eviction and recency updates on both gets and overwrites.

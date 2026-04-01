@@ -1,0 +1,55 @@
+---
+sprint_id: large-core-ten--retry-plan-builder
+title: Build bounded retry plans
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Operator
+support_personas:
+  - The Pragmatist
+  - The Architect
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 97.6
+  summary: The Operator for large-core-ten--retry-plan-builder passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: manual-review
+  winner: The Operator
+  rounds: 1
+  winner_weighted: 97.6
+  sage_status: pass
+  sage_weighted_total: 97.6
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - Sage reviewed The Operator in code mode.
+    - Verification pass; Sage pass 97.6.
+winning_candidate: The Operator
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Project benchmark: large-core-ten
+  - Task slug: retry-plan-builder
+  - Task tags: runtime, retry, policy, validation
+  - Task packet: .heron/tasks/packets/generated/large-core-ten--retry-plan-builder.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/retry-plan-builder/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/retry-plan-builder/test.cjs
+  - Integration contract: Preserve the buildRetryPlan(policy) API and its { attempts, schedule_ms, total_wait_ms } return shape.
+  - Medium benchmark objective: Build retry schedules from policy input using bounded exponential growth, preserving clarity around attempts, delays, and validation errors.

@@ -27,6 +27,6 @@ Implement mergeIntervals in .heron/benchmarks/tasks/merge-intervals/solution.cjs
 ## Carry Forward Notes
 - Target file: .heron/benchmarks/tasks/merge-intervals/solution.cjs
 - Verification command: node .heron/benchmarks/tasks/merge-intervals/test.cjs
-- Benchmark strategy: Direct single-agent baseline
+- Benchmark strategy: Direct single-agent local
 - Use the benchmark task as the only implementation scope.
 - Prefer direct code changes over unrelated Heron refactors.

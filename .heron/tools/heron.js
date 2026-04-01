@@ -25,6 +25,7 @@ const piRuntimeDir = path.join(rootDir, "runtime", "pi");
 const piProjectAuthDir = path.join(piRuntimeDir, "project-auth");
 const candidateRuntimeRoot = path.join(os.tmpdir(), "heron-candidates");
 const stateDir = path.join(rootDir, "state");
+const projectSessionsDir = path.join(stateDir, "projects");
 const activeSprintPointerPath = path.join(stateDir, "active-sprint.txt");
 const heronConfigPath = path.join(rootDir, "heron-config.yaml");
 const modelsConfigPath = path.join(rootDir, "models.yaml");
@@ -91,6 +92,7 @@ Usage:
   node .heron/tools/heron.js attach-task-packet <slug|path> [sprint-slug]
   node .heron/tools/heron.js bootstrap-benchmark-project <slug|path>
   node .heron/tools/heron.js show-benchmark-project <slug|path>
+  node .heron/tools/heron.js run-benchmark-project <slug|path>
   node .heron/tools/heron.js new-brief <slug>
   node .heron/tools/heron.js new-contract <slug>
   node .heron/tools/heron.js emit-contract [sprint-slug]
@@ -185,7 +187,8 @@ Usage:
   heron task show <slug|path>
   heron task attach <slug|path> [sprint-slug]
   heron task benchmark-project <slug|path>
-  heron task show-project <slug|path>`,
+  heron task show-project <slug|path>
+  heron task run-project <slug|path>`,
     roster: `Heron roster
 
 Usage:
@@ -269,6 +272,7 @@ function normalizeCommand(rawCommand, args) {
       attach: "attach-task-packet",
       "benchmark-project": "bootstrap-benchmark-project",
       "show-project": "show-benchmark-project",
+      "run-project": "run-benchmark-project",
     },
   };
 
@@ -303,6 +307,10 @@ function readFile(filePath) {
 function writeFile(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, content, "utf8");
+}
+
+function writeJsonFile(filePath, value) {
+  writeFile(filePath, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 function sprintFilePath(sprintSlug) {
@@ -1233,7 +1241,7 @@ function writePiRoleModels(agentDir) {
         supportsDeveloperRole: false,
         supportsReasoningEffort: false,
         ...(providerConfig.compat || {}),
-        supportsTools: false,
+        supportsTools: true,
       };
     }
   }
@@ -1258,7 +1266,7 @@ function ensurePiProviderOverride(modelAlias) {
       thinkingFormat: "qwen-chat-template",
       supportsDeveloperRole: false,
       supportsReasoningEffort: false,
-      supportsTools: false,
+      supportsTools: true,
     },
     models: [
       {
@@ -1273,7 +1281,7 @@ function ensurePiProviderOverride(modelAlias) {
   return {
     provider: providerId,
     model: model.model,
-    baseUrl: "",
+    baseUrl: model.location || "",
     providerMode: "project-models-json",
     modelsJsonPath: piModelsConfigPath,
   };
@@ -1365,6 +1373,7 @@ async function runPiCliPrompt({
   childEnv,
   thinking,
   temperature,
+  maxTokens = 360,
   sessionDir,
   cwd = process.cwd(),
   tools = "",
@@ -1389,6 +1398,7 @@ async function runPiCliPrompt({
       sessionDir,
       temperature,
       thinking,
+      maxTokens,
     });
   }
 
@@ -1587,6 +1597,7 @@ async function runDirectOpenAICompatiblePrompt({
   sessionDir,
   temperature,
   thinking,
+  maxTokens = 360,
   cwd = process.cwd(),
 }) {
   const sessionPath = syntheticSessionPath(sessionDir);
@@ -1594,7 +1605,7 @@ async function runDirectOpenAICompatiblePrompt({
     model: runtime.model,
     messages: [{ role: "user", content: promptContent }],
     stream: false,
-    max_tokens: 360,
+    max_tokens: maxTokens,
     temperature: Number.isFinite(Number.parseFloat(String(temperature || "")))
       ? Number.parseFloat(String(temperature))
       : 0.2,
@@ -2462,10 +2473,10 @@ function projectSprintPersonas(taskPacket, task = {}) {
     supportPersonas: [],
     notes: [],
   });
-  const leadCandidates = selectedPersonasForTask(taskPacket, syntheticSprint, "mvp", 2);
-  const polishCandidates = selectedPersonasForTask(taskPacket, syntheticSprint, "polish", 3);
+  const mvpCandidates = selectedPersonasForTask(taskPacket, syntheticSprint, "mvp", 3);
+  const leadCandidates = mvpCandidates.slice(0, 2);
   const leadPersonas = leadCandidates.slice(0, 1);
-  const supportPersonas = [...leadCandidates.slice(1), ...polishCandidates]
+  const supportPersonas = [...leadCandidates.slice(1), ...mvpCandidates.slice(2)]
     .filter((name) => !leadPersonas.includes(name))
     .filter((name, index, array) => array.indexOf(name) === index)
     .slice(0, 2);
@@ -2533,6 +2544,285 @@ function bootstrapBenchmarkProject(projectArg) {
   for (const item of generated) {
     console.log(`${item.sprintSlug}\tlead=${item.leadPersonas.join(",") || "unset"}\tsupport=${item.supportPersonas.join(",") || "unset"}\tpacket=${path.relative(process.cwd(), item.packetPath)}`);
   }
+}
+
+function benchmarkProjectSlug(projectArg) {
+  const { projectPath, project } = readBenchmarkProject(projectArg);
+  return {
+    projectPath,
+    project,
+    projectSlug: slugify(project.id || path.basename(projectPath, ".json")),
+  };
+}
+
+function projectSessionPath(projectSlug) {
+  return path.join(projectSessionsDir, `${projectSlug}.json`);
+}
+
+function readProjectSession(projectSlug) {
+  const filePath = projectSessionPath(projectSlug);
+  if (!fs.existsSync(filePath)) {
+    return null;
+  }
+  return readJsonFile(filePath, null);
+}
+
+function writeProjectSession(projectSlug, session) {
+  writeJsonFile(projectSessionPath(projectSlug), session);
+}
+
+function currentProjectSession(projectSlug, project, tasks) {
+  const existing = readProjectSession(projectSlug);
+    return existing || {
+      projectSlug,
+      title: project.title || projectSlug,
+      source: "benchmark-project",
+      startedAt: new Date().toISOString(),
+      completedAt: "",
+      updatedAt: new Date().toISOString(),
+      status: "idle",
+      currentTask: "",
+      completedTasks: [],
+    issueTasks: [],
+    blockedTasks: [],
+    totalTasks: tasks.length,
+    lastError: "",
+  };
+}
+
+function ensureBenchmarkProjectBootstrapped(projectArg) {
+  const { project, projectSlug } = benchmarkProjectSlug(projectArg);
+  const missingSprint = (project.tasks || []).some((task) => {
+    const taskSlug = slugify(task.slug || task.title || "task");
+    return !fs.existsSync(sprintFilePath(`${projectSlug}--${taskSlug}`));
+  });
+  if (missingSprint) {
+    bootstrapBenchmarkProject(projectArg);
+  }
+  return { project, projectSlug };
+}
+
+function projectTaskDependencies(tasks) {
+  return tasks.map((task, index) => ({
+    slug: slugify(task.slug || task.title || "task"),
+    deps: Array.isArray(task.depends_on) && task.depends_on.length > 0
+      ? task.depends_on.map((value) => slugify(value)).filter(Boolean)
+      : (index > 0 ? [slugify(tasks[index - 1]?.slug || tasks[index - 1]?.title || "")] : []).filter(Boolean),
+  }));
+}
+
+function benchmarkProjectTaskState(projectSlug, taskSlug) {
+  const sprintPath = sprintFilePath(`${projectSlug}--${taskSlug}`);
+  if (!fs.existsSync(sprintPath)) {
+    return {
+      exists: false,
+      sprintSlug: `${projectSlug}--${taskSlug}`,
+      topStatus: "missing",
+      latestRunStatus: "missing",
+      sageStatus: "missing",
+      winner: "",
+      weighted: "0",
+      roundsUsed: 0,
+      issue: false,
+      complete: false,
+    };
+  }
+  const content = readFile(sprintPath);
+  const sageStatus = getScopedValue(content, "sage", "status") || "queued";
+  const latestRunStatus = getScopedValue(content, "latest_run", "status") || "queued";
+  const weighted = getScopedValue(content, "sage", "weighted_total")
+    || getScopedValue(content, "latest_run", "winner_weighted")
+    || "0";
+  const winner = topLevelValue(content, "winning_candidate") || getScopedValue(content, "latest_run", "winner") || "";
+  const topStatus = topLevelValue(content, "status") || "acceptance";
+  const roundsUsed = Math.max(
+    numericValue(getScopedValue(content, "latest_run", "rounds"), 0),
+    numericValue(topLevelValue(content, "round"), 0)
+  );
+  const complete = sageStatus === "pass" || latestRunStatus === "completed";
+  const issue = ["failed", "interrupted", "stale"].includes(latestRunStatus) || sageStatus === "fail";
+  return {
+    exists: true,
+    sprintSlug: `${projectSlug}--${taskSlug}`,
+    topStatus,
+    latestRunStatus,
+    sageStatus,
+    winner,
+    weighted,
+    roundsUsed,
+    issue,
+    complete,
+  };
+}
+
+function benchmarkTaskRoundBudget(task) {
+  const taskPacket = benchmarkTaskPacketFromProject({ id: "project", title: "project" }, task);
+  const phasePlan = deriveSwarmPhasePlan(taskPacket, swarmSessionMode());
+  return Math.max(1, phasePlan.mvpRounds * Math.max(1, phasePlan.maxMvpPhases));
+}
+
+function nextRunnableBenchmarkTask(projectSlug, tasks) {
+  const dependencyMap = new Map(projectTaskDependencies(tasks).map((entry) => [entry.slug, entry.deps]));
+  const stateMap = new Map(tasks.map((task) => {
+    const taskSlug = slugify(task.slug || task.title || "task");
+    return [taskSlug, { state: benchmarkProjectTaskState(projectSlug, taskSlug), maxRounds: benchmarkTaskRoundBudget(task), task }];
+  }));
+  for (const task of tasks) {
+    const taskSlug = slugify(task.slug || task.title || "task");
+    const entry = stateMap.get(taskSlug);
+    const state = entry?.state;
+    const maxRounds = entry?.maxRounds || 1;
+    const exhausted = Boolean(state?.issue && state.roundsUsed >= maxRounds);
+    if (!state || state.complete || exhausted) {
+      continue;
+    }
+    const deps = dependencyMap.get(taskSlug) || [];
+    const blocked = deps.some((dep) => !(stateMap.get(dep)?.state.complete));
+    if (!blocked) {
+      return { task, taskSlug, state };
+    }
+  }
+  return null;
+}
+
+function benchmarkProjectProgress(projectSlug, tasks) {
+  const dependencyMap = new Map(projectTaskDependencies(tasks).map((entry) => [entry.slug, entry.deps]));
+  const states = tasks.map((task) => {
+    const taskSlug = slugify(task.slug || task.title || "task");
+    return {
+      taskSlug,
+      sprintSlug: `${projectSlug}--${taskSlug}`,
+      maxRounds: benchmarkTaskRoundBudget(task),
+      state: benchmarkProjectTaskState(projectSlug, taskSlug),
+    };
+  });
+  const completedTasks = states.filter((entry) => entry.state.complete).map((entry) => entry.sprintSlug);
+  const issueTasks = states
+    .filter((entry) => entry.state.issue && entry.state.roundsUsed >= entry.maxRounds)
+    .map((entry) => entry.sprintSlug);
+  const blockedTasks = states
+    .filter((entry) => !entry.state.complete && !(entry.state.issue && entry.state.roundsUsed >= entry.maxRounds))
+    .filter((entry) => {
+      const deps = dependencyMap.get(entry.taskSlug) || [];
+      return deps.some((dep) => !(states.find((candidate) => candidate.taskSlug === dep)?.state.complete));
+    })
+    .map((entry) => entry.sprintSlug);
+  const runnableTasks = states
+    .filter((entry) => !entry.state.complete && !(entry.state.issue && entry.state.roundsUsed >= entry.maxRounds))
+    .filter((entry) => !blockedTasks.includes(entry.sprintSlug))
+    .map((entry) => entry.sprintSlug);
+  return { completedTasks, issueTasks, blockedTasks, runnableTasks, remainingTasks: states.filter((entry) => !entry.state.complete).map((entry) => entry.sprintSlug) };
+}
+
+function markSprintRunIssue(sprintSlug, errorMessage, runStatus = "failed") {
+  const targetPath = sprintFilePath(sprintSlug);
+  if (!fs.existsSync(targetPath)) {
+    return;
+  }
+  let content = readFile(targetPath);
+  content = upsertScopedField(content, "latest_run", "status", runStatus);
+  content = upsertScopedField(content, "latest_run", "winner", topLevelValue(content, "winning_candidate") || "Pending");
+  content = upsertScopedField(content, "latest_run", "sage_status", getScopedValue(content, "sage", "status") || "queued");
+  content = upsertScopedField(content, "latest_run", "log", errorMessage);
+  content = replaceScopedList(content, "latest_run", "events", [
+    `Task run issue: ${errorMessage}`,
+    `Awaiting manual retry or alternate unblocked task scheduling.`,
+  ]);
+  writeFile(targetPath, content);
+}
+
+async function runBenchmarkProject(projectArg) {
+  const { project, projectSlug } = ensureBenchmarkProjectBootstrapped(projectArg);
+  const tasks = [...project.tasks]
+    .filter((task) => task && (task.slug || task.title))
+    .sort((left, right) => Number(left.priority || 999) - Number(right.priority || 999));
+  const session = currentProjectSession(projectSlug, project, tasks);
+  let progress = benchmarkProjectProgress(projectSlug, tasks);
+  session.completedTasks = progress.completedTasks;
+  session.issueTasks = progress.issueTasks;
+  session.blockedTasks = progress.blockedTasks;
+  let issues = progress.issueTasks.length;
+
+  while (true) {
+    const nextTask = nextRunnableBenchmarkTask(projectSlug, tasks);
+    if (!nextTask) {
+      break;
+    }
+    const sprintSlug = `${projectSlug}--${nextTask.taskSlug}`;
+    session.status = "running";
+    session.currentTask = sprintSlug;
+    session.updatedAt = new Date().toISOString();
+    writeProjectSession(projectSlug, session);
+    setActiveSprint(sprintSlug);
+    console.log(`project=${projectSlug}`);
+    console.log(`task=${nextTask.taskSlug}`);
+    console.log(`sprint=${sprintSlug}`);
+    try {
+      await runSwarm(sprintSlug);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      markSprintRunIssue(sprintSlug, message, "failed");
+      if (!session.issueTasks.includes(sprintSlug)) {
+        session.issueTasks.push(sprintSlug);
+      }
+      session.lastError = message;
+      session.updatedAt = new Date().toISOString();
+      writeProjectSession(projectSlug, session);
+      console.log(`task_status=failed`);
+      console.log(`sage_status=queued`);
+      console.log(`winner=pending`);
+      console.log(`weighted=0`);
+      issues += 1;
+      progress = benchmarkProjectProgress(projectSlug, tasks);
+      session.completedTasks = progress.completedTasks;
+      session.issueTasks = progress.issueTasks;
+      session.blockedTasks = progress.blockedTasks;
+      continue;
+    }
+    const finalState = benchmarkProjectTaskState(projectSlug, nextTask.taskSlug);
+    console.log(`task_status=${finalState.latestRunStatus}`);
+    console.log(`sage_status=${finalState.sageStatus}`);
+    console.log(`winner=${finalState.winner || "pending"}`);
+    console.log(`weighted=${finalState.weighted}`);
+    if (!finalState.complete) {
+      markSprintRunIssue(sprintSlug, `Project task did not complete cleanly; latest_run=${finalState.latestRunStatus} sage=${finalState.sageStatus}`, "interrupted");
+      if (!session.issueTasks.includes(sprintSlug)) {
+        session.issueTasks.push(sprintSlug);
+      }
+      session.lastError = `Task ${sprintSlug} did not complete cleanly`;
+      session.updatedAt = new Date().toISOString();
+      writeProjectSession(projectSlug, session);
+      issues += 1;
+      progress = benchmarkProjectProgress(projectSlug, tasks);
+      session.completedTasks = progress.completedTasks;
+      session.issueTasks = progress.issueTasks;
+      session.blockedTasks = progress.blockedTasks;
+      continue;
+    }
+    progress = benchmarkProjectProgress(projectSlug, tasks);
+    session.completedTasks = progress.completedTasks;
+    session.issueTasks = progress.issueTasks;
+    session.blockedTasks = progress.blockedTasks;
+    session.lastError = "";
+    session.updatedAt = new Date().toISOString();
+    writeProjectSession(projectSlug, session);
+  }
+
+  const total = tasks.length;
+  progress = benchmarkProjectProgress(projectSlug, tasks);
+  const incomplete = progress.remainingTasks;
+  session.currentTask = "";
+  session.updatedAt = new Date().toISOString();
+  session.status = incomplete.length === 0 ? "completed" : issues > 0 ? "partial" : "idle";
+  session.completedTasks = progress.completedTasks;
+  session.issueTasks = progress.issueTasks;
+  session.blockedTasks = progress.blockedTasks;
+  session.completedAt = new Date().toISOString();
+  writeProjectSession(projectSlug, session);
+  console.log(`project=${projectSlug}`);
+  console.log(`completed_tasks=${progress.completedTasks.length}/${total}`);
+  console.log(`remaining_tasks=${incomplete.length}`);
+  console.log(`issue_tasks=${progress.issueTasks.length}`);
 }
 
 function sectionValue(content, heading) {
@@ -2616,7 +2906,7 @@ function buildSprintYaml({ sprintId, title, leadPersonas, supportPersonas, notes
     "  log: pending",
     "  events:",
     "    - pending",
-    `winning_candidate: ${leadPersonas[0] ?? "pending"}`,
+    "winning_candidate: Pending",
     "checks:",
     "  lint: pending",
     "  typecheck: pending",
@@ -2787,9 +3077,11 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
     && /^Qwen\/Qwen3\.5-/i.test(runtime.model || runtime.modelConfig.model || "")
     ? "<think></think>\n\n"
     : "";
+  const isBenchmarkTask = sprintSlug.startsWith("bench-")
+    || scope.targetFile.includes(".heron/benchmarks/tasks/")
+    || scope.targetFile.includes(".heron/benchmarks/live_tasks/");
   const localStructuredOutputMode = runtime.modelConfig.provider === "openai-compatible" && Boolean(scope.mode);
-  const directWorkspaceEditMode = localStructuredOutputMode && scope.mode === "vacuum-task-packet";
-  const isBenchmarkTask = sprintSlug.startsWith("bench-") || scope.targetFile.includes(".heron/benchmarks/tasks/");
+  const directWorkspaceEditMode = localStructuredOutputMode && isBenchmarkTask;
   const benchmarkCarryForwardNotes = isBenchmarkTask
     ? listSectionValues(sprint, "notes").filter((note) => {
         const normalized = normalizeSprintNote(note);
@@ -2889,6 +3181,7 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
         "- Work directly; do not explain your plan.",
         "- Do not paste the full file into your final answer.",
         "- Do not narrate verification.",
+        "- Do not reread the sprint yaml, task packet, or verification files unless the embedded snapshot is missing required detail.",
         ...(isPolishBenchmark
           ? [
               "- Treat the incumbent as the default winner.",
@@ -3565,6 +3858,7 @@ function maybeRunSageCodeReview(optionalSprintSlug, personaName) {
   const reviewStatus = parsed.status || "fail";
   const checkStatus = parsed.test_status === "pass" ? "pass" : "fail";
   const reviewSummary = parsed.summary || "Sage completed a code review.";
+  const resolvedPersonaName = personaName || topLevelValue(sprint, "winning_candidate") || "pending";
   let reviewedContent = readFile(targetPath);
   reviewedContent = removeSprintNotesByPrefixes(reviewedContent, ["Sage review:", "Sage summary:"]);
   reviewedContent = upsertReviewerState(reviewedContent, "sage", {
@@ -3576,6 +3870,18 @@ function maybeRunSageCodeReview(optionalSprintSlug, personaName) {
   reviewedContent = replaceIndentedValue(reviewedContent, "status", reviewStatus === "pass" ? "pass" : "fail");
   reviewedContent = replaceIndentedValue(reviewedContent, "current_focus", reviewStatus === "pass" ? "sage-approved" : "sage-rejected");
   reviewedContent = replaceIndentedValue(reviewedContent, "playwright", checkStatus);
+  reviewedContent = replaceTopLevelValue(reviewedContent, "winning_candidate", resolvedPersonaName);
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "status", "completed");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "mode", topLevelValue(reviewedContent, "mode") || "manual-review");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "winner", resolvedPersonaName);
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "rounds", topLevelValue(reviewedContent, "round") || "1");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "winner_weighted", parsed.weighted_total || "0");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "sage_status", reviewStatus);
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "sage_weighted_total", parsed.weighted_total || "0");
+  reviewedContent = replaceScopedList(reviewedContent, "latest_run", "events", [
+    `Sage reviewed ${resolvedPersonaName} in code mode.`,
+    `Verification ${checkStatus}; Sage ${reviewStatus} ${parsed.weighted_total || "0"}.`,
+  ]);
   writeFile(targetPath, reviewedContent);
 
   return {
@@ -3632,6 +3938,7 @@ function maybeRunSageWorkspaceReview(optionalSprintSlug, personaName) {
   const reviewStatus = parsed.status || "fail";
   const typecheckStatus = parsed.typecheck_status === "pass" ? "pass" : "fail";
   const reviewSummary = parsed.summary || "Sage completed a workspace review.";
+  const resolvedPersonaName = personaName || topLevelValue(sprint, "winning_candidate") || "pending";
   let reviewedContent = readFile(targetPath);
   reviewedContent = removeSprintNotesByPrefixes(reviewedContent, ["Sage review:", "Sage summary:"]);
   reviewedContent = upsertReviewerState(reviewedContent, "sage", {
@@ -3643,6 +3950,18 @@ function maybeRunSageWorkspaceReview(optionalSprintSlug, personaName) {
   reviewedContent = replaceIndentedValue(reviewedContent, "status", reviewStatus === "pass" ? "pass" : "fail");
   reviewedContent = replaceIndentedValue(reviewedContent, "current_focus", reviewStatus === "pass" ? "sage-approved" : "sage-rejected");
   reviewedContent = replaceIndentedValue(reviewedContent, "typecheck", typecheckStatus);
+  reviewedContent = replaceTopLevelValue(reviewedContent, "winning_candidate", resolvedPersonaName);
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "status", "completed");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "mode", topLevelValue(reviewedContent, "mode") || "manual-review");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "winner", resolvedPersonaName);
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "rounds", topLevelValue(reviewedContent, "round") || "1");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "winner_weighted", parsed.weighted_total || "0");
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "sage_status", reviewStatus);
+  reviewedContent = upsertScopedField(reviewedContent, "latest_run", "sage_weighted_total", parsed.weighted_total || "0");
+  reviewedContent = replaceScopedList(reviewedContent, "latest_run", "events", [
+    `Sage reviewed ${resolvedPersonaName} in workspace mode.`,
+    `Doctor ${parsed.doctor_status || "unknown"}; typecheck ${parsed.typecheck_status || "unknown"}; Sage ${reviewStatus} ${parsed.weighted_total || "0"}.`,
+  ]);
   writeFile(targetPath, reviewedContent);
 
   return {
@@ -3879,7 +4198,10 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
   const taskPacket = sprintTaskPacketForWorkspace(workingDir, sprintSlug);
   const structuredScope = structuredOutputScopeForSprint(sprintContent, taskPacket);
   const structuredOutputMode = runtime.modelConfig.provider === "openai-compatible" && Boolean(structuredScope.mode);
-  const directWorkspaceEditMode = structuredOutputMode && structuredScope.mode === "vacuum-task-packet";
+  const directWorkspaceEditMode = structuredOutputMode
+    && (sprintSlug.startsWith("bench-")
+      || (structuredScope.targetFile || "").includes(".heron/benchmarks/tasks/")
+      || (structuredScope.targetFile || "").includes(".heron/benchmarks/live_tasks/"));
   const toolsEnabled = directWorkspaceEditMode || !structuredOutputMode;
   const result = await runPiCliPrompt({
     promptContent,
@@ -3887,6 +4209,7 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
     childEnv,
     thinking,
     temperature,
+    maxTokens: structuredOutputMode ? 1400 : 360,
     sessionDir,
     cwd: workingDir,
     tools: directWorkspaceEditMode ? "read,edit,write,ls,find,grep" : "",
@@ -4064,6 +4387,21 @@ function copyRelativeFile(sourceRoot, targetRoot, relativePath) {
     return;
   }
   const targetPath = path.join(targetRoot, relativePath);
+  if (path.resolve(sourcePath) === path.resolve(targetPath)) {
+    return;
+  }
+  ensureParentDir(targetPath);
+  fs.cpSync(sourcePath, targetPath, { recursive: true, force: true });
+}
+
+function copyAbsoluteFileIntoWorkspace(sourcePath, targetRoot, relativePath) {
+  if (!sourcePath || !relativePath || !fs.existsSync(sourcePath)) {
+    return;
+  }
+  const targetPath = path.join(targetRoot, relativePath);
+  if (path.resolve(sourcePath) === path.resolve(targetPath)) {
+    return;
+  }
   ensureParentDir(targetPath);
   fs.cpSync(sourcePath, targetPath, { recursive: true, force: true });
 }
@@ -4129,9 +4467,12 @@ function copyTaskWorkspaceSnapshot(sourceDir, targetDir, sprintSlug, taskPacket,
     "playwright_mcp_server",
     ".pi/models.json",
   ];
-  const packetRelativePath = taskPacketPath ? normalizedRelativePath(sourceDir, taskPacketPath) : "";
-  for (const relativePath of uniquePaths([...requiredRuntimeFiles, packetRelativePath, ...taskPacketWorkspaceFiles(taskPacket)])) {
+  const packetRelativePath = taskPacketPath ? normalizedRelativePath(process.cwd(), taskPacketPath) : "";
+  for (const relativePath of uniquePaths([...requiredRuntimeFiles, ...taskPacketWorkspaceFiles(taskPacket)])) {
     copyRelativeFile(sourceDir, targetDir, relativePath);
+  }
+  if (packetRelativePath && !packetRelativePath.startsWith("..")) {
+    copyAbsoluteFileIntoWorkspace(taskPacketPath, targetDir, packetRelativePath);
   }
 }
 
@@ -4268,6 +4609,26 @@ function sageReviewCandidateWorkspace(workspaceDir, sprintSlug, personaName) {
   };
 }
 
+function salvageTimedOutCandidateWorkspace(workspaceDir, sprintSlug, personaName, sessionMode) {
+  const review = sageReviewCandidateWorkspace(workspaceDir, sprintSlug, personaName);
+  const criticReview = (sessionMode === "polish" || sessionMode === "afterpolish")
+    ? criticReviewCandidateWorkspace(workspaceDir, sprintSlug, personaName, sessionMode)
+    : null;
+  const sessionPath = newestSessionFile(candidateSessionDir(workspaceDir)) || "";
+  if (!sessionPath && Number(review.weightedTotal || 0) <= 0) {
+    return null;
+  }
+  return {
+    personaName,
+    workspaceDir,
+    review,
+    criticReview,
+    sessionPath,
+    sessionRelativePath: sessionPath ? path.relative(process.cwd(), sessionPath) : "",
+    summary: sessionPath ? piSessionSummary(sessionPath) : `Recovered candidate after timeout: ${review.summary || "workspace reviewed"}`,
+  };
+}
+
 function criticReviewCandidateWorkspace(workspaceDir, sprintSlug, personaName, sessionMode) {
   if (sessionMode === "mvp") {
     return null;
@@ -4365,6 +4726,43 @@ function candidateStabilityKey(candidate, relativeTargetFile = "") {
   return `${reviewStatus}:${compositeScore}:${summary}`;
 }
 
+function classifyCandidateFailure(message) {
+  const normalized = String(message || "").toLowerCase();
+  if (normalized.includes("syntax") || normalized.includes("parse") || normalized.includes("unexpected token")) {
+    return "er";
+  }
+  if (
+    normalized.includes("timed out")
+    || normalized.includes("enoent")
+    || normalized.includes("spawn")
+    || normalized.includes("environment")
+    || normalized.includes("session")
+  ) {
+    return "ev";
+  }
+  return "ev";
+}
+
+function stageSwarmCandidateNotes(phaseName, phaseIndex, roundIndex, candidates, failures = []) {
+  const notes = [];
+  for (const candidate of candidates) {
+    const reviewStatus = candidate.review?.status || "unknown";
+    const weighted = Math.round(candidateCompositeScore(candidate) * 10) / 10;
+    const mode = candidate.review?.mode || "workspace";
+    const criticStatus = candidate.criticReview?.status || "skipped";
+    notes.push(
+      `Swarm candidate: persona=${candidate.personaName} phase=${phaseName} phase_index=${phaseIndex} round=${roundIndex} review=${reviewStatus} weighted=${weighted} mode=${mode} critic=${criticStatus}`
+    );
+  }
+  for (const failure of failures) {
+    const code = classifyCandidateFailure(failure.message);
+    notes.push(
+      `Swarm candidate: persona=${failure.personaName} phase=${phaseName} phase_index=${phaseIndex} round=${roundIndex} review=${code} weighted=0 mode=workspace critic=skipped`
+    );
+  }
+  return notes;
+}
+
 function stageSwarmRoundNotes(phaseName, phaseIndex, roundIndex, candidates, failures = [], attemptedPersonas = []) {
   const personasText = (attemptedPersonas.length > 0 ? attemptedPersonas : candidates.map((candidate) => candidate.personaName)).join(", ");
   const passCount = candidates.filter((candidate) => candidateEffectivePass(candidate)).length;
@@ -4374,6 +4772,7 @@ function stageSwarmRoundNotes(phaseName, phaseIndex, roundIndex, candidates, fai
     ? `${roundBest.personaName} ${roundBest.review.status} ${roundBestScore}`
     : "none";
   const notes = [
+    ...stageSwarmCandidateNotes(phaseName, phaseIndex, roundIndex, candidates, failures),
     `Swarm round: phase=${phaseName} phase_index=${phaseIndex} round=${roundIndex} personas=${personasText} pass=${passCount}/${candidates.length} best=${roundSummary}`,
   ];
   for (const failure of failures) {
@@ -4451,15 +4850,11 @@ function deriveSwarmPhasePlan(taskPacket, sessionMode) {
 function phaseCompletionDecision({ phaseName, sessionMode, roundIndex, maxRounds, candidates, stableWinnerRounds, stableScoreRounds, stableWinnerThreshold }) {
   const best = bestCandidate(candidates);
   const anyPassing = candidates.some((candidate) => candidateEffectivePass(candidate));
-  const allPassing = candidates.length > 0 && candidates.every((candidate) => candidateEffectivePass(candidate));
-  if (sessionMode === "mvp" && phaseName === "mvp" && anyPassing) {
-    return { complete: true, reason: "first-pass" };
-  }
   if (roundIndex >= maxRounds) {
     return { complete: true, reason: "round-cap" };
   }
-  if (phaseName === "mvp" && anyPassing && allPassing && (stableWinnerRounds >= stableWinnerThreshold || stableScoreRounds >= stableWinnerThreshold)) {
-    return { complete: true, reason: "stable-mvp-winner" };
+  if (phaseName === "mvp") {
+    return { complete: roundIndex >= maxRounds, reason: "round-cap" };
   }
   if (phaseName === "polish" && best && candidateEffectivePass(best) && (stableWinnerRounds >= stableWinnerThreshold || stableScoreRounds >= stableWinnerThreshold)) {
     return { complete: true, reason: "stable-polish-winner" };
@@ -4524,12 +4919,14 @@ async function runSwarm(optionalSprintSlug) {
   const maxMvpPhases = phasePlan.maxMvpPhases;
   const maxPolishPhases = phasePlan.maxPolishPhases;
   const startedAt = new Date().toISOString();
+  fs.rmSync(path.join(candidateRuntimeRoot, slugify(sprintSlug)), { recursive: true, force: true });
   const phaseLogs = [];
   let totalRoundsExecuted = 0;
   let latestRunContent = sprintContent;
   latestRunContent = upsertScopedField(latestRunContent, "latest_run", "status", "running");
+  latestRunContent = upsertScopedField(latestRunContent, "latest_run", "started_at", startedAt);
   latestRunContent = upsertScopedField(latestRunContent, "latest_run", "mode", sessionMode);
-  latestRunContent = upsertScopedField(latestRunContent, "latest_run", "winner", topLevelValue(latestRunContent, "winning_candidate") || "pending");
+  latestRunContent = upsertScopedField(latestRunContent, "latest_run", "winner", "pending");
   latestRunContent = upsertScopedField(latestRunContent, "latest_run", "rounds", "0");
   latestRunContent = upsertScopedField(latestRunContent, "latest_run", "winner_weighted", "0");
   latestRunContent = upsertScopedField(latestRunContent, "latest_run", "sage_status", "running");
@@ -4542,6 +4939,7 @@ async function runSwarm(optionalSprintSlug) {
     `Swarm run started in ${sessionMode} mode with MVP personas ${mvpPersonas.join(", ")}.`,
     `Phase plan mvp=${mvpRounds}x${maxMvpPhases} polish=${polishRounds}x${maxPolishPhases}.`,
   ]);
+  latestRunContent = replaceTopLevelValue(latestRunContent, "round", "1");
   writeFile(targetPath, latestRunContent);
 
   async function runPhase(phaseName, phaseIndex, baseWorkspaceDir, rounds, stopOnFirstPassingRound, personas) {
@@ -4595,6 +4993,20 @@ async function runSwarm(optionalSprintSlug) {
             }
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
+            const recovered = message.includes("Timed out waiting for a completed pi session")
+              ? salvageTimedOutCandidateWorkspace(workspaceDir, sprintSlug, personaName, sessionMode)
+              : null;
+            if (recovered) {
+              results.push(recovered);
+              phaseCandidates.push(recovered);
+              bestOverall = betterCandidate(bestOverall || recovered, recovered);
+              if (candidateEffectivePass(recovered)) {
+                anyPassing = true;
+                bestPassing = betterCandidate(bestPassing || recovered, recovered);
+              }
+              failures.push({ personaName, message: `${message} | salvaged workspace review=${recovered.review.status} weighted=${recovered.review.weightedTotal}` });
+              continue;
+            }
             failures.push({ personaName, message });
           }
         }
@@ -4641,6 +5053,15 @@ async function runSwarm(optionalSprintSlug) {
 
       let nextSprintContent = readFile(targetPath);
       nextSprintContent = replaceTopLevelValue(nextSprintContent, "round", String(totalRoundsExecuted));
+      nextSprintContent = upsertScopedField(nextSprintContent, "latest_run", "rounds", String(totalRoundsExecuted));
+      nextSprintContent = upsertScopedField(
+        nextSprintContent,
+        "latest_run",
+        "log",
+        roundBest
+          ? `Completed ${phaseName} round ${roundIndex}; best=${roundBest.personaName} ${roundBest.review.status} ${roundBestScore}`
+          : `Completed ${phaseName} round ${roundIndex}; no valid candidate output`
+      );
       nextSprintContent = appendSprintNotes(nextSprintContent, stageSwarmRoundNotes(phaseName, phaseIndex, roundIndex, results, failures, personas));
       writeFile(targetPath, nextSprintContent);
 
@@ -4662,12 +5083,13 @@ async function runSwarm(optionalSprintSlug) {
         roundBestWeighted: roundBest ? candidateCompositeScore(roundBest) : 0,
       });
 
-      if (stopOnFirstPassingRound && results.some((candidate) => candidate.review.status === "pass")) {
-        break;
-      }
+      const nextRoundStart = new Date().toISOString();
       if (completion.complete) {
         break;
       }
+      let sprintWithNextStart = readFile(targetPath);
+      sprintWithNextStart = upsertScopedField(sprintWithNextStart, "latest_run", "started_at", nextRoundStart);
+      writeFile(targetPath, sprintWithNextStart);
     }
 
     const bestOverallCandidate = bestOverall
@@ -4686,6 +5108,7 @@ async function runSwarm(optionalSprintSlug) {
   }
 
   let mvpWinner = null;
+  let bestMvpScore = -Infinity;
   let currentBaseWorkspace = process.cwd();
   if (sessionMode !== "afterpolish") {
     for (let phaseIndex = 1; phaseIndex <= maxMvpPhases; phaseIndex += 1) {
@@ -4694,11 +5117,11 @@ async function runSwarm(optionalSprintSlug) {
       if (!phaseWinner) {
         continue;
       }
-      if (phase.anyPassing) {
-        mvpWinner = phase.bestPassingCandidate || phaseWinner;
-        break;
+      const score = candidateCompositeScore(phaseWinner);
+      if (score > bestMvpScore) {
+        bestMvpScore = score;
+        mvpWinner = phaseWinner;
       }
-      mvpWinner = phaseWinner;
       currentBaseWorkspace = phaseWinner.workspaceDir;
     }
   } else {
@@ -5660,6 +6083,11 @@ async function main() {
       break;
     case "show-benchmark-project":
       showBenchmarkProject(commandArgs[0]);
+      break;
+    case "run-benchmark-project":
+      await runBenchmarkProject(commandArgs[0]);
+      exitOneShot();
+      return;
       break;
     case "new-brief":
       createFromTemplate(briefTemplatePath, briefsDir, commandArgs[0] ?? "", "Heron brief");

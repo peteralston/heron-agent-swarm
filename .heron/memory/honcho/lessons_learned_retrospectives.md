@@ -17,3 +17,9 @@
 - Closure state: status=completed, round=1, checks=lint=pending, typecheck=pending, playwright=pass.
 - Carry forward: Definition of done: The workspace contains runnable scaffolding for Heron configuration, personas, sprint templates, a TUI dashboard, and a Sage MCP server. | The contracts between the files are clear enough to extend into a real harness.
 - Retrospective: .heron/retrospectives/memos/sample-project-brief-sprint.md
+
+## R-2026-04-01: live-core-ten markdown-heading-index
+- Winner: none (hidden Sage fail 89.4 despite runnable code in the final round).
+- Closure state: status=completed, round=6, sage=fail.
+- Carry forward: remember that parser tasks may fail hidden acceptance if code-block filtering is even slightly off; we recorded the Architect failure with hints about fenced blocks, slug dedup, and dedup numbering so the next run can reuse that knowledge.
+- Retrospective: future versions should surface this error as part of the project-end postmortem and auto-append the memory bullet to persona prompts when the final tasks fail.

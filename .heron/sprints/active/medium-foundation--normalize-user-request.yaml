@@ -1,7 +1,7 @@
 ---
 sprint_id: medium-foundation--normalize-user-request
 title: Normalize create-user requests predictably
-status: acceptance
+status: completed
 round: 1
 budget:
   allocated_tokens: 120000
@@ -13,10 +13,10 @@ support_personas:
   - The Operator
   - The Empathetic
 sage:
-  status: queued
-  current_focus: initial-acceptance-review
-  weighted_total: 0
-  summary: pending
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 98.2
+  summary: The Pragmatist for medium-foundation--normalize-user-request passed verification with runnable code shape
 critic:
   status: queued
   current_focus: waiting-for-sage
@@ -24,24 +24,25 @@ critic:
   blocking: no
   summary: pending
 latest_run:
-  status: idle
-  mode: pending
-  winner: pending
-  rounds: 0
-  winner_weighted: 0
-  sage_status: queued
-  sage_weighted_total: 0
+  status: completed
+  mode: manual-review
+  winner: The Pragmatist
+  rounds: 1
+  winner_weighted: 98.2
+  sage_status: pass
+  sage_weighted_total: 98.2
   critic_status: queued
   critic_weighted_total: 0
-  critic_policy: pending
+  critic_policy: advisory
   log: pending
   events:
-    - pending
+    - Sage reviewed The Pragmatist in code mode.
+    - Verification pass; Sage pass 98.2.
 winning_candidate: The Pragmatist
 checks:
   lint: pending
   typecheck: pending
-  playwright: pending
+  playwright: pass
 notes:
   - Project benchmark: medium-foundation
   - Task slug: normalize-user-request

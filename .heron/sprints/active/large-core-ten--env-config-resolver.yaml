@@ -1,0 +1,55 @@
+---
+sprint_id: large-core-ten--env-config-resolver
+title: Resolve environment config safely
+status: acceptance
+round: 1
+budget:
+  allocated_tokens: 120000
+  spent_tokens: 0
+  remaining_tokens: 120000
+lead_personas:
+  - The Pragmatist
+support_personas:
+  - The Operator
+  - The Empathetic
+sage:
+  status: pass
+  current_focus: sage-approved
+  weighted_total: 97.6
+  summary: The Pragmatist for large-core-ten--env-config-resolver passed verification with runnable code shape
+critic:
+  status: queued
+  current_focus: waiting-for-sage
+  weighted_total: 0
+  blocking: no
+  summary: pending
+latest_run:
+  status: completed
+  mode: manual-review
+  winner: The Pragmatist
+  rounds: 1
+  winner_weighted: 97.6
+  sage_status: pass
+  sage_weighted_total: 97.6
+  critic_status: queued
+  critic_weighted_total: 0
+  critic_policy: pending
+  log: pending
+  events:
+    - Sage reviewed The Pragmatist in code mode.
+    - Verification pass; Sage pass 97.6.
+winning_candidate: The Pragmatist
+checks:
+  lint: pending
+  typecheck: pending
+  playwright: pass
+notes:
+  - Project benchmark: large-core-ten
+  - Task slug: env-config-resolver
+  - Task tags: api, configuration, validation, runtime
+  - Task packet: .heron/tasks/packets/generated/large-core-ten--env-config-resolver.json
+  - Task workspace mode: vacuum
+  - Target file: .heron/benchmarks/tasks/env-config-resolver/solution.cjs
+  - Verification command: node .heron/benchmarks/tasks/env-config-resolver/test.cjs
+  - Integration contract: Preserve the resolveEnvConfig(input) API and its normalized config return shape.
+  - Medium benchmark objective: Resolve service config from env-shaped input with defaults, type coercion, and validation for service name, region, port, and debug.
