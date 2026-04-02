@@ -495,13 +495,62 @@ type WorkspaceGrade = {
   typecheckStderr: string;
 };
 
-function gradeCodeSubmission(input: {
+async function callSageLLM(args: {
+  personaName: string;
+  focus: string;
+  contract: string;
+  code: string;
+  testResult: string;
+}): Promise<string> {
+  const runtime = getReviewerRuntime("sage");
+  const url = runtime.location || "http://localhost:8000/v1/chat/completions";
+  if (!url || url === "unset" || url.includes("openai.com")) return "";
+
+  const systemPrompt = `You are The Sage, a high-level technical judge. 
+Your goal is to provide objective, concise guidance to a coding bot named "${args.personaName}" whose focus is "${args.focus}".
+- Identify logical flaws, hardcoded "cheating", or missing edge cases.
+- DO NOT provide code snippets.
+- Provide 1-2 sentences of neutral advice that helps the bot improve while respecting its specific philosophy.
+- If the code is excellent, reply only with "Perfect."`;
+
+  const userPrompt = `Contract: ${args.contract}\n\nTest Result: ${args.testResult}\n\nSubmission Code:\n${args.code}`;
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000); // 20s cap
+
+    const response = await fetch(url.endsWith("/completions") ? url : `${url.replace(/\/+$/, "")}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: runtime.runtimeModel || "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt }
+        ],
+        max_tokens: 120,
+        temperature: 0.1
+      }),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+
+    if (!response.ok) return "";
+    const data = await response.json() as any;
+    const content = data.choices?.[0]?.message?.content?.trim() || "";
+    return content.toLowerCase() === "perfect." ? "" : content;
+  } catch (err) {
+    return "";
+  }
+}
+
+async function gradeCodeSubmission(input: {
   filePath: string;
   testCommand?: string;
   sprintId?: string;
   personaName?: string;
   rubric?: Record<string, unknown>;
-}): CodeGrade {
+}): Promise<CodeGrade> {
   const filePath = path.resolve(workspaceRoot, input.filePath);
   const code = safeReadText(filePath);
   if (!code) {
@@ -555,6 +604,31 @@ function gradeCodeSubmission(input: {
     functionality = result.status === 0 ? 100 : 20;
   }
 
+  // Nemotron Agentic Reasoning Layer
+  const sprintContractPath = path.join(contractsDir, `${input.sprintId}.md`);
+  const sprintContract = safeReadText(sprintContractPath) || "Standard Heron coding contract.";
+  
+  // Resolve persona focus from config in real-time
+  let personaFocus = "software engineering excellence";
+  try {
+    const configPath = path.join(heronRoot, "heron-config.yaml");
+    const config = safeReadText(configPath);
+    const personaMatch = config.match(new RegExp(`- name: ${input.personaName}[\\s\\S]*?focus:\\s*(.+)`, "m"));
+    if (personaMatch?.[1]) {
+      personaFocus = personaMatch[1].trim().replace(/^"/, "").replace(/"$/, "");
+    }
+  } catch (err) {
+    // Fallback to default
+  }
+
+  const agenticReasoning = await callSageLLM({
+    personaName: input.personaName || "Core Bot",
+    focus: personaFocus,
+    contract: sprintContract,
+    code: code.slice(0, 8000), // Safety slice
+    testResult: testStatus === "pass" ? "Passed unit tests." : `Failed: ${testStderr.slice(0, 500)}`
+  });
+
   let quality = 60;
   quality += hasTodo ? -25 : 10;
   quality += hasRunnableShape ? 10 : -15;
@@ -562,6 +636,7 @@ function gradeCodeSubmission(input: {
   quality += testStatus === "pass" ? 15 : testStatus === "fail" ? -10 : 0;
   quality += hasConsoleNoise ? -6 : 0;
   quality += hiddenProbe.scoreDelta * 0.45;
+  if (agenticReasoning) quality -= 10; // Penalty for logic flaws found by Sage
 
   let craft = 58;
   craft += hasTodo ? -20 : 12;
@@ -591,20 +666,24 @@ function gradeCodeSubmission(input: {
   const weightedTotal = benchmarkExactFailure
     ? Math.min(weightedTotalRaw, 49.9)
     : weightedTotalRaw;
-  const passed = testStatus !== "fail" && !hasTodo && hasRunnableShape && !hasMarkdown && !benchmarkExactFailure;
-  const repairTarget = narrowRequiredDelta
-    ? "repair target: satisfy the declared verification command and required narrow polish delta"
-    : benchmarkRepairTarget(hiddenProbe.findings);
+  const passed = testStatus !== "fail" && !hasTodo && hasRunnableShape && !hasMarkdown && !benchmarkExactFailure && !agenticReasoning;
+  const repairTarget = agenticReasoning 
+    ? `Sage advice: ${agenticReasoning}`
+    : narrowRequiredDelta
+      ? "repair target: satisfy the declared verification command and required narrow polish delta"
+      : benchmarkRepairTarget(hiddenProbe.findings);
   const summaryParts = [
     input.personaName ? `${input.personaName}` : "",
     input.sprintId ? `for ${input.sprintId}` : "",
     testStatus === "pass" ? "passed verification" : testStatus === "fail" ? "failed verification" : "was not verification-tested",
-    benchmarkExactFailure
-      ? "but failed hidden benchmark acceptance"
-      : hasTodo
-        ? "and still contains TODO markers"
-        : "with runnable code shape",
-    hiddenProbe.findings.length > 0 && !narrowRequiredDelta ? `signals: ${hiddenProbe.findings.join("; ")}` : narrowRequiredDelta ? "signals: narrow verification example" : "",
+    agenticReasoning
+      ? `but Sage found logic issues: ${agenticReasoning}`
+      : benchmarkExactFailure
+        ? "but failed hidden benchmark acceptance"
+        : hasTodo
+          ? "and still contains TODO markers"
+          : "with runnable code shape",
+    hiddenProbe.findings.length > 0 && !narrowRequiredDelta && !agenticReasoning ? `signals: ${hiddenProbe.findings.join("; ")}` : narrowRequiredDelta ? "signals: narrow verification example" : "",
     repairTarget,
   ].filter(Boolean);
 
@@ -878,11 +957,11 @@ function buildCodeGradeInput(args: {
   };
 }
 
-function gradeWorkspaceSubmission(input: {
+async function gradeWorkspaceSubmission(input: {
   sprintId?: string;
   personaName?: string;
   rubric?: Record<string, unknown>;
-}): WorkspaceGrade {
+}): Promise<WorkspaceGrade> {
   const rubric = input.rubric ?? {};
   const qualityWeight = typeof rubric.quality === "number" ? rubric.quality : 0.35;
   const originalityWeight = typeof rubric.originality === "number" ? rubric.originality : 0.15;
@@ -912,6 +991,15 @@ function gradeWorkspaceSubmission(input: {
   const doctorStatus = doctor.status === 0 ? "pass" : "fail";
   const typecheckStatus = typecheck.status === 0 ? "pass" : "fail";
 
+  // Nemotron Agentic Workspace Reasoning
+  const agenticReasoning = await callSageLLM({
+    personaName: input.personaName || "Architect",
+    focus: "architectural integrity and workspace health",
+    contract: safeReadText(contractPath) || "Heron workspace integration contract.",
+    code: `Doctor Output:\n${doctor.stdout.slice(0, 2000)}\n\nTypecheck Output:\n${typecheck.stdout.slice(0, 2000)}`,
+    testResult: doctorStatus === "pass" && typecheckStatus === "pass" ? "Passed workspace checks." : "Failed workspace health checks."
+  });
+
   let functionality = 35;
   functionality += doctorStatus === "pass" ? 25 : 0;
   functionality += typecheckStatus === "pass" ? 35 : 0;
@@ -921,6 +1009,7 @@ function gradeWorkspaceSubmission(input: {
   quality += doctorStatus === "pass" ? 20 : -15;
   quality += typecheckStatus === "pass" ? 15 : -10;
   quality += contractStatus === "present" ? 7 : -8;
+  if (agenticReasoning) quality -= 10;
 
   let craft = 55;
   craft += doctorStatus === "pass" ? 15 : -12;
@@ -941,7 +1030,7 @@ function gradeWorkspaceSubmission(input: {
   const weightedTotal = Math.round(
     (quality * qualityWeight + originality * originalityWeight + craft * craftWeight + functionality * functionalityWeight) * 10
   ) / 10;
-  const passed = doctorStatus === "pass" && typecheckStatus === "pass" && contractStatus === "present";
+  const passed = doctorStatus === "pass" && typecheckStatus === "pass" && contractStatus === "present" && !agenticReasoning;
 
   return {
     passed,
@@ -953,7 +1042,7 @@ function gradeWorkspaceSubmission(input: {
     summary: [
       input.personaName ? `${input.personaName}` : "",
       sprintId ? `for ${sprintId}` : "",
-      passed ? "passed workspace verification" : "failed workspace verification",
+      passed ? "passed workspace verification" : agenticReasoning ? `failed workspace review: ${agenticReasoning}` : "failed workspace verification",
       `doctor=${doctorStatus}`,
       `typecheck=${typecheckStatus}`,
       `contract=${contractStatus}`,
@@ -968,12 +1057,12 @@ function gradeWorkspaceSubmission(input: {
   };
 }
 
-function tasteWorkspaceSubmission(input: {
+async function tasteWorkspaceSubmission(input: {
   sprintId?: string;
   personaName?: string;
   mode?: string;
-}): TasteGrade {
-  const workspaceGrade = gradeWorkspaceSubmission({
+}): Promise<TasteGrade> {
+  const workspaceGrade = await gradeWorkspaceSubmission({
     ...(input.sprintId ? { sprintId: input.sprintId } : {}),
     ...(input.personaName ? { personaName: input.personaName } : {}),
   });
@@ -983,6 +1072,15 @@ function tasteWorkspaceSubmission(input: {
     (workspaceGrade.doctorStatus === "pass" ? 4 : -10) +
     (workspaceGrade.typecheckStatus === "pass" ? 4 : -12) +
     (workspaceGrade.contractStatus === "present" ? 4 : -16);
+
+  // Nemotron Agentic Taste Reasoning
+  const agenticReasoning = await callSageLLM({
+    personaName: input.personaName || "UX Designer",
+    focus: "human-centered design, visual cohesion, and interaction feel",
+    contract: "Heron UI/UX and ergonomic standards.",
+    code: `Doctor Output:\n${workspaceGrade.doctorStdout.slice(0, 1000)}`,
+    testResult: `Mode: ${mode}. Workspace Passed: ${workspaceGrade.passed}`
+  });
 
   const visualCohesion = Math.max(20, Math.min(100, modeBaseline + verificationBonus));
   const clarityOfEmphasis = Math.max(20, Math.min(100, modeBaseline + verificationBonus + 3));
@@ -1006,6 +1104,7 @@ function tasteWorkspaceSubmission(input: {
       input.personaName ? `${input.personaName}` : "",
       input.sprintId ? `for ${input.sprintId}` : "",
       blocking ? "needs another Critic polish pass" : "meets the current Critic taste bar",
+      agenticReasoning ? `Critic note: ${agenticReasoning}` : "",
       `mode=${mode}`,
       `doctor=${workspaceGrade.doctorStatus}`,
       `typecheck=${workspaceGrade.typecheckStatus}`,
@@ -1287,7 +1386,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   if (request.params.name === "grade_code_submission") {
-    const grade = gradeCodeSubmission(buildCodeGradeInput({
+    const grade = await gradeCodeSubmission(buildCodeGradeInput({
       filePath: asString(args.filePath, "filePath"),
       testCommand: asOptionalString(args.testCommand),
       sprintId: asOptionalString(args.sprintId),
@@ -1328,7 +1427,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const sprintId = asOptionalString(args.sprintId);
     const personaName = asOptionalString(args.personaName);
     const rubric = typeof args.rubric === "object" && args.rubric !== null ? (args.rubric as Record<string, unknown>) : undefined;
-    const grade = gradeWorkspaceSubmission({
+    const grade = await gradeWorkspaceSubmission({
       ...(sprintId ? { sprintId } : {}),
       ...(personaName ? { personaName } : {}),
       ...(rubric ? { rubric } : {}),
@@ -1364,7 +1463,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     const sprintId = asOptionalString(args.sprintId);
     const personaName = asOptionalString(args.personaName);
     const mode = asOptionalString(args.mode);
-    const grade = tasteWorkspaceSubmission({
+    const grade = await tasteWorkspaceSubmission({
       ...(sprintId ? { sprintId } : {}),
       ...(personaName ? { personaName } : {}),
       ...(mode ? { mode } : {}),
@@ -1397,7 +1496,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 async function main() {
   if (process.argv[2] === "grade-code") {
     const args = parseCliArgs(process.argv.slice(3));
-    const grade = gradeCodeSubmission(buildCodeGradeInput({
+    const grade = await gradeCodeSubmission(buildCodeGradeInput({
       filePath: asString(args.file, "file"),
       testCommand: asOptionalString(args.test),
       sprintId: asOptionalString(args.sprint),
@@ -1422,7 +1521,7 @@ async function main() {
     const args = parseCliArgs(process.argv.slice(3));
     const sprintId = asOptionalString(args.sprint);
     const personaName = asOptionalString(args.persona);
-    const grade = gradeWorkspaceSubmission({
+    const grade = await gradeWorkspaceSubmission({
       ...(sprintId ? { sprintId } : {}),
       ...(personaName ? { personaName } : {}),
     });
@@ -1450,7 +1549,7 @@ async function main() {
     const sprintId = asOptionalString(args.sprint);
     const personaName = asOptionalString(args.persona);
     const mode = asOptionalString(args.mode);
-    const grade = tasteWorkspaceSubmission({
+    const grade = await tasteWorkspaceSubmission({
       ...(sprintId ? { sprintId } : {}),
       ...(personaName ? { personaName } : {}),
       ...(mode ? { mode } : {}),

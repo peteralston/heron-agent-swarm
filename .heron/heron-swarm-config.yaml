@@ -84,7 +84,7 @@ swarm_personalities:
     benchmark_priority: later
 
 the_sage:
-  model: qwen-27b-moe
+  model: nemotron-judge-local
   fallback_model: openai-flagship
   tools:
     - playwright_mcp

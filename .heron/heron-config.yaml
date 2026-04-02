@@ -13,7 +13,7 @@ auth:
   flagship:
     provider: openai-codex
     env_var: OPENAI_API_KEY
-    auth_mode: oauth_token_store
+    auth_mode: none
     token_store_path: ~/.hermes/auth.json
     token_provider: openai-codex
     token_origin: hermes
@@ -92,11 +92,13 @@ knowledge:
 manager:
   name: Heron
   role: flagship-manager
-  model_alias: openai-flagship
-  context_tokens: 64000
+  model_alias: nemotron-manager-local
+  harness: /home/pete/claw-code/rust/target/release/claw
+  context_tokens: 128000
   thinking: high
   temperature: 0.1
   responsibilities:
+    - maintain architectural parity and reasoning discipline based on the Claude Code mirror harness in .heron/knowledge/claw-code/
     - decompose projects into bounded task contracts with explicit MVP scope and non-goals
     - enforce spec-driven development and mode-aware acceptance criteria
     - resolve ambiguity, architectural conflict, and failed convergence
@@ -106,9 +108,9 @@ manager:
 sage:
   name: The Sage
   role: objective-rubric-judge
-  model_alias: qwen-judge-local
+  model_alias: nemotron-judge-local
   fallback_model_alias: openai-flagship
-  context_tokens: 32768
+  context_tokens: 65536
   thinking: xhigh
   temperature: 0.0
   adversarial_mode: contract_negotiation
@@ -144,8 +146,8 @@ critic:
     - escalate only when design principles or mode expectations are materially violated
 
 swarm_defaults:
-  model_alias: qwen-bot-local
-  context_tokens: 24576
+  model_alias: nemotron-bot-local
+  context_tokens: 65536
   thinking: high
   temperature: 0.2
 
@@ -155,7 +157,7 @@ swarm:
     color: "#ff7edb"
     focus: code legibility and dependency reduction
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: specialist
     preferred_modes:
       - polish
@@ -166,7 +168,7 @@ swarm:
     color: "#fede5d"
     focus: modularity and long-term evolution
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: provisional
     preferred_modes:
       - mvp
@@ -178,7 +180,7 @@ swarm:
     color: "#ff6e96"
     focus: resilience and stable delivery
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: specialist
     preferred_modes:
       - mvp
@@ -190,7 +192,7 @@ swarm:
     color: "#ff9e64"
     focus: non-linear solutions and technical leverage
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: emerging
     preferred_modes:
       - mvp
@@ -202,7 +204,7 @@ swarm:
     color: "#7edbff"
     focus: human-centered UX and API ergonomics
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: emerging
     preferred_modes:
       - polish
@@ -214,7 +216,7 @@ swarm:
     color: "#a9ff7e"
     focus: type-safety and provable correctness
     roster_status: bench
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: demoted
     preferred_modes:
       - mvp
@@ -226,7 +228,7 @@ swarm:
     color: "#d6d6d6"
     focus: runtime behavior, failure handling, and observability
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: emerging
     preferred_modes:
       - polish
@@ -238,7 +240,7 @@ swarm:
     color: "#ff5a5a"
     focus: reframing problems and breaking local maxima
     roster_status: bench
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: unknown
     preferred_modes:
       - mvp
@@ -248,7 +250,7 @@ swarm:
     color: "#5ac8fa"
     focus: explicit state, visible machinery, and deterministic behavior
     roster_status: bench
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: unknown
     preferred_modes:
       - mvp
@@ -259,7 +261,7 @@ swarm:
     color: "#ffd166"
     focus: reconciling competing virtues into coherent solutions
     roster_status: bench
-    model_alias: qwen-bot-local
+    model_alias: nemotron-bot-local
     benchmark_fit: unknown
     preferred_modes:
       - polish

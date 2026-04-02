@@ -67,6 +67,45 @@ models:
       type: none
     notes: Qwen 3.5 27B FP8 with TurboQuant on the local vLLM/OpenAI-compatible endpoint for long-context swarm runs.
 
+  - alias: nemotron-judge-local
+    provider: openai-compatible
+    model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    location: http://localhost:8000/v1
+    capabilities:
+      max_context_tokens: 262144
+      recommended_context_tokens: 65536
+      runtime_class: local-heavy
+      estimated_vram_gb: 96
+    credentials:
+      type: none
+    notes: Local Sage judge model on the Nemotron 3 Super 120B NVFP4 runtime.
+
+  - alias: nemotron-bot-local
+    provider: openai-compatible
+    model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    location: http://localhost:8000/v1
+    capabilities:
+      max_context_tokens: 262144
+      recommended_context_tokens: 98304
+      runtime_class: local-heavy
+      estimated_vram_gb: 96
+    credentials:
+      type: none
+    notes: Nemotron 3 Super 120B NVFP4 on the local vLLM/OpenAI-compatible endpoint for high-performance swarm runs.
+
+  - alias: nemotron-manager-local
+    provider: openai-compatible
+    model: nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4
+    location: http://localhost:8000/v1
+    capabilities:
+      max_context_tokens: 262144
+      recommended_context_tokens: 128000
+      runtime_class: local-heavy
+      estimated_vram_gb: 96
+    credentials:
+      type: none
+    notes: Local Flagship Manager on the Nemotron 3 Super 120B NVFP4 runtime. Excellent for large-scale project breakdown and synthesis.
+
   - alias: anthropic-strong
     provider: anthropic
     model: claude-opus-4-5

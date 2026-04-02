@@ -628,6 +628,27 @@ function getModelByAlias(alias) {
   return model;
 }
 
+function getRoleHarness(role) {
+  const content = readFile(heronConfigPath);
+  if (role === "manager") {
+    return getScopedValue(content, "manager", "harness");
+  }
+  if (role === "sage") {
+    return getScopedValue(content, "sage", "harness");
+  }
+  if (role === "critic") {
+    return getScopedValue(content, "critic", "harness");
+  }
+  if (role === "swarm-default") {
+    return getScopedValue(content, "swarm_defaults", "harness");
+  }
+  if (role.startsWith("agent:")) {
+    const persona = findPersonaEntry(role.slice("agent:".length));
+    return persona?.harness ?? getRoleHarness("swarm-default");
+  }
+  return "";
+}
+
 function getRoleModelAlias(role) {
   const content = readFile(heronConfigPath);
   if (role === "manager") {
@@ -1329,14 +1350,16 @@ function resolveManagerRuntime(modelAlias) {
 }
 
 function resolvePiRuntime(modelAlias, role = "") {
+  const harness = getRoleHarness(role);
   if (role === "manager") {
-    return resolveManagerRuntime(modelAlias);
+    return { ...resolveManagerRuntime(modelAlias), harness };
   }
   const model = getModelByAlias(modelAlias);
   if (model.provider === "openai-compatible") {
     return {
       ...ensurePiProviderOverride(modelAlias),
       modelConfig: model,
+      harness,
     };
   }
 
@@ -1347,6 +1370,7 @@ function resolvePiRuntime(modelAlias, role = "") {
     providerMode: "direct-cli",
     modelsJsonPath: "",
     modelConfig: model,
+    harness,
   };
 }
 
@@ -1355,7 +1379,18 @@ function piCliProviderForRuntime(runtime) {
 }
 
 function buildPiCliEnv(runtime, baseEnv = {}) {
-  return { ...baseEnv };
+  const env = { ...baseEnv };
+  const harness = runtime.harness || "pi";
+  if (harness.includes("claw")) {
+    if (runtime.modelConfig?.provider === "openai-compatible" || runtime.modelConfig?.provider === "openai") {
+      // For claw, we use ANTHROPIC_BASE_URL as an override for local OpenAI-compatible endpoints
+      // Note: This requires claw to be patched or compatible with the message structure
+      // We strip /v1 because claw appends it
+      env.ANTHROPIC_BASE_URL = (runtime.baseUrl || "http://localhost:8000").replace(/\/v1\/?$/, "");
+      env.ANTHROPIC_API_KEY = "dummy-heron-manager";
+    }
+  }
+  return env;
 }
 
 function effectivePiBotThinking(runtime, configuredThinking) {
@@ -1404,24 +1439,47 @@ async function runPiCliPrompt({
 
   const beforeSession = newestSessionFile(sessionDir);
   const targetPromptFingerprint = promptFingerprint(finalPromptContent);
-  const args = [
-    "--mode",
-    "text",
-    "--session-dir",
-    path.relative(cwd, sessionDir),
-    "--provider",
-    piCliProviderForRuntime(runtime),
-    "--model",
-    runtime.model,
-    "--thinking",
-    thinking,
-  ];
-  if (disableTools) {
-    args.push("--no-tools");
-  } else if (tools) {
-    args.push("--tools", tools);
+
+  const harness = runtime.harness || "pi";
+  const isClaw = harness.includes("claw");
+
+  let command = harness;
+  let args = [];
+
+  if (isClaw) {
+    args = [
+      "--model",
+      runtime.model,
+      "--output-format",
+      "text",
+      "--dangerously-skip-permissions",
+    ];
+    if (tools) {
+      args.push("--allowedTools", tools);
+    }
+    args.push("prompt", finalPromptContent);
+  } else {
+    args = [
+      "--mode",
+      "text",
+      "--session-dir",
+      path.relative(cwd, sessionDir),
+      "--provider",
+      piCliProviderForRuntime(runtime),
+      "--model",
+      runtime.model,
+      "--thinking",
+      thinking,
+    ];
+    if (disableTools) {
+      args.push("--no-tools");
+    } else if (tools) {
+      args.push("--tools", tools);
+    }
+    args.push("--print", finalPromptContent);
   }
-  const child = spawn("pi", [...args, "--print", finalPromptContent], {
+
+  const child = spawn(command, args, {
     cwd,
     env: buildPiCliEnv(runtime, childEnv),
     stdio: ["ignore", "pipe", "pipe"],
@@ -1447,16 +1505,44 @@ async function runPiCliPrompt({
   let completed = null;
   const startedAt = Date.now();
   while (Date.now() - startedAt < 180000) {
-    const current = newestSessionFile(sessionDir);
-    if (
-      current
-      && current !== beforeSession
-      && sessionPromptFingerprint(current) === targetPromptFingerprint
-    ) {
-      const state = sessionCompletionState(current);
-      if (state.complete) {
-        completed = { sessionPath: current, ...state };
+    if (isClaw) {
+      if (exitCode === 0) {
+        // For claw, we synthesize a completed object from the stdout
+        const sessionPath = syntheticSessionPath(sessionDir);
+        const timestamp = new Date().toISOString();
+        // Strip ANSI escape codes
+        const cleanStdout = stdout.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, "");
+        const sessionEntry = JSON.stringify({
+          type: "message",
+          role: "assistant",
+          content: [{ type: "text", text: cleanStdout.trim() }],
+          model: runtime.model,
+          timestamp,
+        });
+        fs.writeFileSync(sessionPath, sessionEntry + "\n");
+
+        completed = {
+          complete: true,
+          success: true,
+          message: cleanStdout.trim(),
+          sessionPath,
+          stdout,
+          stderr,
+        };
         break;
+      }
+    } else {
+      const current = newestSessionFile(sessionDir);
+      if (
+        current
+        && current !== beforeSession
+        && sessionPromptFingerprint(current) === targetPromptFingerprint
+      ) {
+        const state = sessionCompletionState(current);
+        if (state.complete) {
+          completed = { sessionPath: current, ...state };
+          break;
+        }
       }
     }
     if (exitCode !== null && exitCode !== 0) {
@@ -3346,6 +3432,12 @@ function emitManagerHandoff(optionalSprintSlug) {
     "",
     "You are the Heron flagship manager.",
     "",
+    "## Agentic Harness: Claude Code (Python/Rust Mirror)",
+    "You are operating within an advanced agentic harness that mirrors Claude Code's internal structure and reasoning patterns.",
+    "The source code for this harness is available in your knowledge base at `.heron/knowledge/claw-code/`.",
+    "This harness provides specialized skills, personas, and systematic tool-use loops designed for high-performance engineering.",
+    "Use your understanding of this harness to maintain architectural discipline and drive the swarm with precision.",
+    "",
     "## Active Sprint Summary",
     `- Sprint: ${sprintSlug}`,
     `- Title: ${title}`,
@@ -4422,6 +4514,10 @@ function shouldExcludeWorkspacePath(relativePath, promotion = false) {
     ".heron/runtime",
     ".pi",
   ];
+  // Allow claw-code even if it's in a normally excluded path (though we symlinked it to knowledge)
+  if (normalized.includes("claw-code")) {
+    return false;
+  }
   if (sharedExcluded.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`))) {
     return true;
   }
