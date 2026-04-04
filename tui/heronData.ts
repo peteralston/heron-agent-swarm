@@ -871,48 +871,49 @@ function titleMode(mode: string): string {
 }
 
 function summarizeRecentNote(note: string): string {
-  if (note.startsWith("Swarm candidate: ")) {
-    const botPersona = note.match(/persona=(.+?) review=/)?.[1] ?? note.match(/persona=(.+?) mode=/)?.[1] ?? "candidate";
-    const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "phase";
-    const round = note.match(/round=([^ ]+)/)?.[1] ?? "?";
-    const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "?";
+  const clean = String(note || "").replace(/[^\x20-\x7E]/g, "").trim();
+  if (clean.startsWith("Swarm candidate: ")) {
+    const botPersona = clean.match(/persona=(.+?) review=/)?.[1] ?? clean.match(/persona=(.+?) mode=/)?.[1] ?? "candidate";
+    const phase = clean.match(/phase=([^ ]+)/)?.[1] ?? "phase";
+    const round = clean.match(/round=([^ ]+)/)?.[1] ?? "?";
+    const weighted = clean.match(/weighted=([^ ]+)/)?.[1] ?? "?";
     return `${botPersona} submitted ${phase} round ${round} at ${weighted}.`;
   }
-  if (note.startsWith("Swarm round: ")) {
-    const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "phase";
-    const round = note.match(/round=([^ ]+)/)?.[1] ?? "?";
-    const botPersonas = note.match(/personas=(.+)$/)?.[1] ?? "active starters";
+  if (clean.startsWith("Swarm round: ")) {
+    const phase = clean.match(/phase=([^ ]+)/)?.[1] ?? "phase";
+    const round = clean.match(/round=([^ ]+)/)?.[1] ?? "?";
+    const botPersonas = clean.match(/personas=(.+)$/)?.[1] ?? "active starters";
     return `${phase} round ${round} ran for ${botPersonas}.`;
   }
-  if (note.startsWith("Swarm phase winner: ")) {
-    const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "phase";
-    const botPersona = note.match(/persona=(.+?) weighted=/)?.[1] ?? "winner";
-    const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "?";
+  if (clean.startsWith("Swarm phase winner: ")) {
+    const phase = clean.match(/phase=([^ ]+)/)?.[1] ?? "phase";
+    const botPersona = clean.match(/persona=(.+?) weighted=/)?.[1] ?? "winner";
+    const weighted = clean.match(/weighted=([^ ]+)/)?.[1] ?? "?";
     return `${phase} winner: ${botPersona} at ${weighted}.`;
   }
-  if (note.startsWith("Swarm phase completion: ")) {
-    const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "phase";
-    const round = note.match(/round=([^ ]+)/)?.[1] ?? "?";
-    const reason = note.match(/reason=(.+)$/)?.[1] ?? "complete";
+  if (clean.startsWith("Swarm phase completion: ")) {
+    const phase = clean.match(/phase=([^ ]+)/)?.[1] ?? "phase";
+    const round = clean.match(/round=([^ ]+)/)?.[1] ?? "?";
+    const reason = clean.match(/reason=(.+)$/)?.[1] ?? "complete";
     return `${phase} phase closed after round ${round} because ${reason}.`;
   }
-  if (note.startsWith("Sage review: ")) {
-    const botPersona = note.match(/persona=(.+?) mode=/)?.[1] ?? note.match(/persona=(.+?) status=/)?.[1] ?? "candidate";
-    const status = note.match(/status=([^ ]+)/)?.[1] ?? "pending";
-    const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "?";
+  if (clean.startsWith("Sage review: ")) {
+    const botPersona = clean.match(/persona=(.+?) mode=/)?.[1] ?? clean.match(/persona=(.+?) status=/)?.[1] ?? "candidate";
+    const status = clean.match(/status=([^ ]+)/)?.[1] ?? "pending";
+    const weighted = clean.match(/weighted=([^ ]+)/)?.[1] ?? "?";
     return `Sage marked ${botPersona} ${status} at ${weighted}.`;
   }
-  if (note.startsWith("Swarm Sage summary: ") || note.startsWith("Sage summary: ")) {
-    const summary = note.replace(/^Swarm Sage summary:\s*/, "").replace(/^Sage summary:\s*/, "");
+  if (clean.startsWith("Swarm Sage summary: ") || clean.startsWith("Sage summary: ")) {
+    const summary = clean.replace(/^Swarm Sage summary:\s*/, "").replace(/^Sage summary:\s*/, "");
     return summary.length > 86 ? `${summary.slice(0, 83)}...` : summary;
   }
-  if (note.startsWith("Verification command: ")) {
-    return `Verification command set: ${note.replace("Verification command: ", "")}.`;
+  if (clean.startsWith("Verification command: ")) {
+    return `Verification command set: ${clean.replace("Verification command: ", "")}.`;
   }
-  if (note.startsWith("Integration contract: ")) {
-    return `Integration contract: ${note.replace("Integration contract: ", "")}`;
+  if (clean.startsWith("Integration contract: ")) {
+    return `Integration contract: ${clean.replace("Integration contract: ", "")}`;
   }
-  return note.length > 86 ? `${note.slice(0, 83)}...` : note;
+  return clean.length > 86 ? `${clean.slice(0, 83)}...` : clean;
 }
 
 function phaseForStatus(status: string, sageStatus: string, criticStatus: string): SprintPhase {
@@ -1374,11 +1375,14 @@ function liveSessionSummary(sprintSlug: string): string {
   }
 
   const stamp = formatClock(fs.statSync(sessionPath).mtimeMs);
-  if (lastToolAction) {
-    return `[${stamp}] ${personaLabel}: ${truncateInlineValue(lastToolAction, 48)}`;
+  const cleanLastToolAction = lastToolAction.replace(/[^\x20-\x7E]/g, "").trim();
+  const cleanLastAssistant = lastAssistant.replace(/[^\x20-\x7E]/g, "").trim();
+  
+  if (cleanLastToolAction) {
+    return `[${stamp}] ${personaLabel}: ${truncateInlineValue(cleanLastToolAction, 48)}`;
   }
-  if (lastAssistant) {
-    return `[${stamp}] ${personaLabel}: ${truncateInlineValue(lastAssistant, 48)}`;
+  if (cleanLastAssistant) {
+    return `[${stamp}] ${personaLabel}: ${truncateInlineValue(cleanLastAssistant, 48)}`;
   }
   return `[${stamp}] ${personaLabel}: session active`;
 }
@@ -1525,7 +1529,16 @@ export function loadRuntimeSnapshot(): RuntimeSnapshot {
   }
 
   const notes = listValues(sprint, "notes");
-  const projectId = notes.find((note) => note.startsWith("Project benchmark: "))?.replace("Project benchmark: ", "") ?? "";
+  let projectId = notes.find((note) => note.startsWith("Project benchmark: "))?.replace("Project benchmark: ", "") ?? "";
+  
+  if (!projectId && sprintSlug !== "none") {
+    // Fallback: Extract project ID from slug (e.g., "live-core-ten--workflow-ticket-machine" -> "live-core-ten")
+    const parts = sprintSlug.split("--");
+    if (parts.length > 1) {
+      projectId = parts[0] || "";
+    }
+  }
+
   const projectSession = readProjectSession(projectId);
   const statsByPersona = personaStats(projectId);
   const taskSlug = notes.find((note) => note.startsWith("Task slug: "))?.replace("Task slug: ", "")
