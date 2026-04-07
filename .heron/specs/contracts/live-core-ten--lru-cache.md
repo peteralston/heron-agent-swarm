@@ -8,7 +8,7 @@ Implement a stable LRU cache
 - Outputs: an implementation that satisfies the sprint objective and survives Sage review.
 - Interfaces: preserve existing Heron CLI, TUI, and local file contracts unless the sprint notes say otherwise.
 - Performance bounds: stay within the local-first scaffold and avoid unnecessary complexity.
-- Context budget: requested 24576, effective 24064, model max 65536; 120000 / 120000 tokens remaining for the sprint budget.
+- Context budget: requested 65536, effective 16384, model max 16384; 120000 / 120000 tokens remaining for the sprint budget.
 - Non-goals: do not rewrite unrelated Heron subsystems while executing this unit.
 
 ## Acceptance Criteria
@@ -34,25 +34,34 @@ Implement a stable LRU cache
 - Playwright MCP checks: use the Sage server where browser validation is relevant
 
 ## Retrospective Hooks
-- What should be captured if this sprint wins: Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- What failure modes should be remembered if it loses: Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
+- What should be captured if this sprint wins: Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- What failure modes should be remembered if it loses: Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=1 review=fail weighted=46.2 mode=code critic=skipped
 
 ## Carry Forward Notes
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=2 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=2 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=fail weighted=46.2 mode=code critic=skipped
+- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=fail weighted=46.2 mode=code critic=skipped
 - Project benchmark: live-core-ten
 - Task slug: lru-cache
 - Task tags: algorithm, state, cache

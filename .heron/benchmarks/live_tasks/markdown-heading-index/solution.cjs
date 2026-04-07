@@ -1,29 +1,49 @@
 function buildHeadingIndex(markdown) {
-  const lines = markdown.split("\n");
   const headings = [];
   const slugCounts = new Map();
-  let inCodeBlock = false;
 
-  for (const line of lines) {
-    if (line.trim().startsWith("```")) {
-      inCodeBlock = !inCodeBlock;
+  const lines = markdown.split(/\r?\n/);
+  let inCodeBlock = false;
+  let codeBlockDelimiter = null;
+
+  for (let line of lines) {
+    const fenceMatch = line.match(/^(\s*)(`{3}|~~~)(.*)$/);
+    
+    if (fenceMatch) {
+      const [_, indent, delimiter, info] = fenceMatch;
+      if (!inCodeBlock) {
+        inCodeBlock = true;
+        codeBlockDelimiter = delimiter;
+      } else if (delimiter === codeBlockDelimiter) {
+        inCodeBlock = false;
+        codeBlockDelimiter = null;
+      }
       continue;
     }
 
-    if (inCodeBlock) continue;
+    if (inCodeBlock) {
+      continue;
+    }
 
-    const match = line.match(/^(#{1,6})\s+(.+)$/);
-    if (!match) continue;
+    const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
+    if (headingMatch) {
+      const depth = headingMatch[1].length;
+      const text = headingMatch[2].trim();
+      
+      // Generate base slug: lowercase, replace non-alphanumeric with hyphens, trim hyphens
+      const baseSlug = text
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
 
-    const depth = match[1].length;
-    const text = match[2].trim();
-    const baseSlug = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      const count = slugCounts.get(baseSlug) || 0;
+      const slug = count === 0 ? baseSlug : `${baseSlug}-${count + 1}`;
+      
+      // Increment the count for this baseSlug
+      slugCounts.set(baseSlug, count + 1);
 
-    const count = (slugCounts.get(baseSlug) || 0) + 1;
-    slugCounts.set(baseSlug, count);
-    const slug = count === 1 ? baseSlug : `${baseSlug}-${count}`;
-
-    headings.push({ depth, text, slug });
+      headings.push({ depth, text, slug });
+    }
   }
 
   return headings;

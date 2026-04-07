@@ -28,6 +28,20 @@ models:
       env_var: OPENAI_API_KEY
     notes: Lower-cost remote Critic model for taste and UX review.
 
+  - alias: openai-swarm-lite
+    provider: openai
+    model: gpt-5-mini
+    location: https://api.openai.com/v1
+    capabilities:
+      max_context_tokens: 400000
+      recommended_context_tokens: 65536
+      runtime_class: remote
+      estimated_vram_gb: 0
+    credentials:
+      type: env
+      env_var: OPENAI_API_KEY
+    notes: Lower-cost remote manager and Sage model for swarm orchestration while local bot runtimes are unstable or constrained.
+
   - alias: openai-codex-flagship
     provider: openai-codex
     model: gpt-5.1-codex
@@ -44,10 +58,10 @@ models:
   - alias: qwen-judge-local
     provider: openai-compatible
     model: Qwen/Qwen3.5-27B-FP8
-    location: http://localhost:8003/v1
+    location: http://localhost:8000/v1
     capabilities:
-      max_context_tokens: 65536
-      recommended_context_tokens: 32768
+      max_context_tokens: 16384
+      recommended_context_tokens: 12288
       runtime_class: local-heavy
       estimated_vram_gb: 32
     credentials:
@@ -57,15 +71,28 @@ models:
   - alias: qwen-bot-local
     provider: openai-compatible
     model: Qwen/Qwen3.5-27B-FP8
-    location: http://localhost:8003/v1
+    location: http://localhost:8000/v1
     capabilities:
-      max_context_tokens: 65536
-      recommended_context_tokens: 49152
+      max_context_tokens: 16384
+      recommended_context_tokens: 12288
       runtime_class: local-heavy
       estimated_vram_gb: 32
     credentials:
       type: none
     notes: Qwen 3.5 27B FP8 with TurboQuant on the local vLLM/OpenAI-compatible endpoint for long-context swarm runs.
+
+  - alias: qwen-35b-judge-local
+    provider: openai-compatible
+    model: Qwen/Qwen3.5-35B-A3B-FP8
+    location: http://localhost:8001/v1
+    capabilities:
+      max_context_tokens: 16384
+      recommended_context_tokens: 12288
+      runtime_class: local-heavy
+      estimated_vram_gb: 48
+    credentials:
+      type: none
+    notes: Local Qwen 3.5 35B A3B Sage judge runtime on port 8001.
 
   - alias: nemotron-judge-local
     provider: openai-compatible
@@ -79,6 +106,32 @@ models:
     credentials:
       type: none
     notes: Local Sage judge model on the Nemotron 3 Super 120B NVFP4 runtime.
+
+  - alias: gemma-judge-local
+    provider: openai-compatible
+    model: gemma-4-26B-A4B-it-Q4_K_M.gguf
+    location: http://localhost:8008/v1
+    capabilities:
+      max_context_tokens: 16384
+      recommended_context_tokens: 12288
+      runtime_class: local-heavy
+      estimated_vram_gb: 18
+    credentials:
+      type: none
+    notes: Local Gemma 4 26B A4B Q4_K_M runtime for Sage on port 8008 via llama.cpp.
+
+  - alias: gemma-bot-local
+    provider: openai-compatible
+    model: gemma-4-26B-A4B-it-Q4_K_M.gguf
+    location: http://localhost:8008/v1
+    capabilities:
+      max_context_tokens: 16384
+      recommended_context_tokens: 12288
+      runtime_class: local-heavy
+      estimated_vram_gb: 18
+    credentials:
+      type: none
+    notes: Local Gemma 4 26B A4B Q4_K_M runtime for swarm bots on port 8008 via llama.cpp.
 
   - alias: nemotron-bot-local
     provider: openai-compatible

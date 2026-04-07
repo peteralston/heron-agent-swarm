@@ -1,96 +1,110 @@
 function normalizeCreateUserRequest(input) {
-  const errors = [];
+  const result = {
+    ok: true,
+    value: null,
+    errors: []
+  };
 
-  if (input === null || input === undefined || typeof input !== "object" || Array.isArray(input)) {
-    return {
-      ok: false,
-      value: null,
-      errors: ["input must be a non-null object"],
-    };
+  // 1. Validate top-level input is an object and not null
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    result.ok = false;
+    result.errors.push("Input must be an object");
+    return result;
   }
 
-  const email = input.email;
-  const displayName = input.display_name;
-  const roles = input.roles;
-  const profile = input.profile;
+  const normalizedValue = {};
+  const supportedRoles = new Set(['viewer', 'editor']);
+  
+  // 2. Validate and normalize 'email'
+  if (typeof input.email !== 'string') {
+    result.ok = false;
+    result.errors.push("email must be a valid email address");
+  } else {
+    const email = input.email.trim().toLowerCase();
+    if (!email.includes('@')) {
+      result.ok = false;
+      result.errors.push("email must be a valid email address");
+    } else {
+      normalizedValue.email = email;
+    }
+  }
 
-  // Validate email
-  let normalizedEmail = "";
-  if (typeof email === "string") {
-    normalizedEmail = email.trim().toLowerCase();
-    if (!isValidEmail(normalizedEmail)) {
-      errors.push("email must be a valid email address");
+  // 3. Validate and normalize 'display_name'
+  if (input.hasOwnProperty('display_name')) {
+    if (typeof input.display_name !== 'string') {
+      result.ok = false;
+      result.errors.push("display_name must be a string");
+    } else {
+      normalizedValue.display_name = input.display_name.trim();
     }
   } else {
-    errors.push("email must be a valid email address");
+    normalizedValue.display_name = "";
   }
 
-  // Normalize display_name
-  const normalizedDisplayName = (typeof displayName === "string")
-    ? displayName.trim()
-    : "";
-
-  // Normalize roles
-  const supportedRoles = new Set(["viewer", "editor", "admin"]);
-  let normalizedRoles = [];
-  if (Array.isArray(roles)) {
-    const seen = new Set();
-    for (const role of roles) {
-      if (typeof role === "string") {
-        const normalizedRole = role.toLowerCase();
-        if (!supportedRoles.has(normalizedRole)) {
-          errors.push(`roles contains unsupported role: ${role}`);
-        } else if (!seen.has(normalizedRole)) {
-          seen.add(normalizedRole);
-          normalizedRoles.push(normalizedRole);
-        }
+  // 4. Validate and normalize 'profile'
+  if (input.hasOwnProperty('profile')) {
+    if (typeof input.profile !== 'object' || input.profile === null || Array.isArray(input.profile)) {
+      result.ok = false;
+      result.errors.push("profile must be an object");
+    } else {
+      const profile = {};
+      if (typeof input.profile.bio !== 'string') {
+        profile.bio = "";
+      } else {
+        profile.bio = input.profile.bio.trim();
       }
+      if (typeof input.profile.marketing_opt_in !== 'boolean') {
+        profile.marketing_opt_in = false;
+      } else {
+        profile.marketing_opt_in = input.profile.marketing_opt_in;
+      }
+      normalizedValue.profile = profile;
     }
-  }
-
-  // Apply defaults
-  if (normalizedRoles.length === 0) {
-    normalizedRoles = ["viewer"];
-  }
-
-  // Normalize profile
-  let normalizedBio = "";
-  let normalizedMarketingOptIn = false;
-
-  if (profile && typeof profile === "object" && !Array.isArray(profile)) {
-    normalizedBio = (typeof profile.bio === "string")
-      ? profile.bio.trim()
-      : "";
-    normalizedMarketingOptIn = profile.marketing_opt_in === true;
-  }
-
-  if (errors.length > 0) {
-    return {
-      ok: false,
-      value: null,
-      errors: errors,
+  } else {
+    normalizedValue.profile = {
+      bio: "",
+      marketing_opt_in: false,
     };
   }
 
-  return {
-    ok: true,
-    value: {
-      email: normalizedEmail,
-      display_name: normalizedDisplayName,
-      roles: normalizedRoles,
-      profile: {
-        bio: normalizedBio,
-        marketing_opt_in: normalizedMarketingOptIn,
-      },
-    },
-    errors: [],
-  };
-}
+  // 5. Validate and normalize 'roles'
+  if (input.hasOwnProperty('roles')) {
+    if (!Array.isArray(input.roles)) {
+      result.ok = false;
+      result.errors.push("roles must be an array");
+    } else {
+      const uniqueRoles = new Set();
+      for (const role of input.roles) {
+        if (typeof role !== 'string') {
+          result.ok = false;
+          result.errors.push("Each role must be a string");
+          break;
+        }
+        const normalizedRole = role.trim().toLowerCase();
+        if (!supportedRoles.has(normalizedRole)) {
+          result.ok = false;
+          result.errors.push(`roles contains unsupported role: ${role}`);
+        } else {
+          uniqueRoles.add(normalizedRole);
+        }
+      }
+      if (result.ok) {
+        normalizedValue.roles = Array.from(uniqueRoles);
+      }
+    }
+  } else {
+    // Default roles if not provided
+    normalizedValue.roles = ['viewer'];
+  }
 
-function isValidEmail(email) {
-  if (!email || typeof email !== "string") return false;
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  return emailRegex.test(email);
+  // 6. Finalize result
+  if (result.ok) {
+    result.value = normalizedValue;
+  } else {
+    result.value = null;
+  }
+
+  return result;
 }
 
 module.exports = {

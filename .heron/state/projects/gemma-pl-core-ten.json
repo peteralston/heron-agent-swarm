@@ -1,0 +1,26 @@
+{
+  "projectSlug": "gemma-pl-core-ten",
+  "title": "Gemma plus Paper Lantern ten-task project",
+  "source": "benchmark-project",
+  "startedAt": "2026-04-07T02:56:36.632Z",
+  "completedAt": "2026-04-07T04:47:31.262Z",
+  "updatedAt": "2026-04-07T04:47:31.262Z",
+  "status": "completed",
+  "currentTask": "",
+  "completedTasks": [
+    "gemma-pl-core-ten--normalize-user-request",
+    "gemma-pl-core-ten--env-config-resolver",
+    "gemma-pl-core-ten--workflow-ticket-machine",
+    "gemma-pl-core-ten--retry-plan-builder",
+    "gemma-pl-core-ten--schedule-spec-parser",
+    "gemma-pl-core-ten--markdown-heading-index",
+    "gemma-pl-core-ten--merge-intervals",
+    "gemma-pl-core-ten--lru-cache",
+    "gemma-pl-core-ten--dependency-build-order",
+    "gemma-pl-core-ten--grid-shortest-path"
+  ],
+  "issueTasks": [],
+  "blockedTasks": [],
+  "totalTasks": 10,
+  "lastError": ""
+}

@@ -23,3 +23,9 @@
 - Closure state: status=completed, round=6, sage=fail.
 - Carry forward: remember that parser tasks may fail hidden acceptance if code-block filtering is even slightly off; we recorded the Architect failure with hints about fenced blocks, slug dedup, and dedup numbering so the next run can reuse that knowledge.
 - Retrospective: future versions should surface this error as part of the project-end postmortem and auto-append the memory bullet to persona prompts when the final tasks fail.
+
+## R-2026-04-06: gemma-pl-core-ten markdown-heading-index
+- Public benchmark gap: the visible test only covered triple-backtick fences, while hidden acceptance also expected fenced-block robustness beyond that narrow case.
+- Controller bug: tied top candidates were kept by first-seen score only, so a later cleaner candidate could lose to an earlier artifact with the same weighted total and the wrong workspace could be synced back to root.
+- Long-term fix: benchmark tests now include `~~~` fenced-block coverage, and winner sync now re-reviews the synced root artifact and prefers later equal-score candidates when the root result does not match the chosen workspace review.
+- Carry forward: for parser tasks, treat equal top scores as requiring artifact verification before final sync, and promote benchmark hidden-failure lessons into the public task contract when the edge case is stable and important.

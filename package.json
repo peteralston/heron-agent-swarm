@@ -64,6 +64,7 @@
     "heron:tui": "npm run start --prefix tui",
     "heron:sage": "node .heron/tools/heron.js run-sage",
     "heron:critic": "node .heron/tools/heron.js run-critic",
+    "heron:test": "node --test test/*.test.mjs",
     "heron:tui:typecheck": "npm run typecheck --prefix tui",
     "heron:sage:typecheck": "npm run typecheck --prefix playwright_mcp_server",
     "heron:typecheck": "npm run heron:tui:typecheck && npm run heron:sage:typecheck",

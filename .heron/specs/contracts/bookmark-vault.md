@@ -35,18 +35,10 @@ Create a local-first, terminal-centric bookmark manager that prioritizes privacy
 
 ## Retrospective Hooks
 - What should be captured if this sprint wins: Manager summary: 7[1G[2K[38;5;12m⠋ 🦀 Thinking...[0m8 [38;5;245m╭─ [1;36mread_file[0;38;5;245m ─╮[0m [38;5;245m│[0m [2m📄 Reading /home/pete/heron/.heron/sprints/active/bookmark-vault.yaml…[0m [38;5;245m╰─────────────────╯[0m [38;5;15m[1m[0m[38;5;15m[1m[[0m[38;5;15m[1m1;3
-- What failure modes should be remembered if it loses: Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- What failure modes should be remembered if it loses: Definition of done: Meet the sprint contract and satisfy the Sage gate.
 
 ## Carry Forward Notes
 - Manager summary: 7[1G[2K[38;5;12m⠋ 🦀 Thinking...[0m8 [38;5;245m╭─ [1;36mread_file[0;38;5;245m ─╮[0m [38;5;245m│[0m [2m📄 Reading /home/pete/heron/.heron/sprints/active/bookmark-vault.yaml…[0m [38;5;245m╰─────────────────╯[0m [38;5;15m[1m[0m[38;5;15m[1m[[0m[38;5;15m[1m1;3
-- Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=fail weighted=45.8 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=fail weighted=45.8 mode=workspace critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=fail weighted=45.8 mode=workspace critic=skipped
-- Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=fail weighted=45.8 mode=workspace critic=skipped
 - Definition of done: Meet the sprint contract and satisfy the Sage gate.
 - Integration specifics: No integration constraints recorded.
 - Memory recall: No prior memory recall captured.

@@ -11,6 +11,7 @@ pi_agent_rust/target/
 .heron/runtime/pi/
 .heron/pi_sessions/
 .heron/logs/
+.heron/mcp/*.env
 
 # Local memory/training data
 .heron/memory/training/
@@ -28,4 +29,8 @@ pi_agent_rust/target/
 
 # Local state churn
 .heron/state/active-sprint.txt
+.heron/state/model-runtime.json
+.heron/qa/projects/
+.claude/
+.tmp/
 heron_fistbump.png

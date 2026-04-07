@@ -67,9 +67,9 @@ swarm_personalities:
   - agent: The Radical
     focus: Reframing problems and breaking local maxima.
     roster_status: bench
-    benchmark_fit: unknown
-    preferred_modes: [mvp]
-    benchmark_priority: later
+    benchmark_fit: provisional
+    preferred_modes: [polish, mvp]
+    benchmark_priority: next
   - agent: The Mechanist
     focus: Explicit state, visible machinery, and deterministic behavior.
     roster_status: bench
@@ -93,11 +93,13 @@ the_sage:
   adversarial_mode: contract_negotiation
 
 knowledge:
-  default_provider: postgres-local
+  default_provider: paperlantern-code
   providers:
-    - alias: paperlantern-code
-      type: remote_mcp
-      enabled: false
+  - alias: paperlantern-code
+    type: remote_mcp
+    enabled: true
+    endpoint: https://mcp.paperlantern.ai/chat/mcp
+    auth_env_var: PAPERLANTERN_API_KEY
     - alias: postgres-local
       type: local_mcp
       enabled: true
@@ -105,8 +107,8 @@ knowledge:
       config_path: .heron/mcp/knowledge-postgres.json
       connection_env_var: HERON_KNOWLEDGE_POSTGRES_URL
   role_access:
-    manager: postgres-local
-    sage: postgres-local
+    manager: paperlantern-code
+    sage: paperlantern-code
     swarm: postgres-local
 
 paths:

@@ -29,6 +29,9 @@ Current roster intent:
 - `The Maverick`: keep active as an exploratory MVP/polish specialist on selected task families
 - `The Empath`: keep active as a polish and caller-facing clarity specialist
 - `The Formalist`: currently benched after weaker comparative benchmark evidence
+- `The Mechanist`: bench, but ready for trial on explicit-state and deterministic workflow tasks
+- `The Radical`: bench, but ready first as an incumbent-aware polish challenger when a winning solution looks stuck in a local maximum
+- `The Synthesist`: bench, but ready for trial on integration-heavy tasks with competing constraints
 
 Current routing principle:
 
@@ -36,5 +39,11 @@ Current routing principle:
 - route personas by evidence, task family, and phase
 - use `mvp` and `polish` as different jobs even for the same persona
 - bench personas when repeated benchmark evidence says they are not earning swarm budget
+
+Bench personas may still receive trial assignments when:
+
+- the task family strongly matches their philosophy
+- the active starters have already shown a weak or convergent failure pattern
+- the experiment is explicitly about expanding the evidence base rather than maximizing immediate pass probability
 
 This roster is now meant to feed medium benchmark-project execution as well as isolated persona-pack tuning.

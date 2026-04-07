@@ -2,7 +2,7 @@
 sprint_id: live-core-ten--schedule-spec-parser
 title: Parse schedule specs into normalized schedule entries
 status: acceptance
-round: 6
+round: 1
 budget:
   allocated_tokens: 120000
   spent_tokens: 0
@@ -13,10 +13,10 @@ support_personas:
   - The Pragmatist
   - The Maverick
 sage:
-  status: pass
-  current_focus: sage-approved
-  weighted_total: 97.6
-  summary: The Architect for live-core-ten--schedule-spec-parser passed verification with runnable code shape
+  status: queued
+  current_focus: initial-acceptance-review
+  weighted_total: 0
+  summary: pending
 critic:
   status: queued
   current_focus: waiting-for-sage
@@ -24,72 +24,25 @@ critic:
   blocking: no
   summary: pending
 latest_run:
-  status: completed
-  mode: mvp
-  winner: The Architect
-  rounds: 6
-  winner_weighted: 97.6
-  sage_status: pass
-  sage_weighted_total: 97.6
-  critic_status: skipped
+  status: idle
+  mode: pending
+  winner: pending
+  rounds: 0
+  winner_weighted: 0
+  sage_status: queued
+  sage_weighted_total: 0
+  critic_status: queued
   critic_weighted_total: 0
-  critic_policy: advisory
-  log: .heron/logs/agents/live-core-ten--schedule-spec-parser-swarm-2026-03-31T22-52-52-524Z.json
+  critic_policy: pending
+  log: pending
   events:
-    - Winner The Architect finished mvp at 97.6.
-    - Sage pass 97.6 in code mode.
-    - Critic skipped 0 policy=advisory.
-    - Rounds 6; MVP personas The Architect, The Pragmatist, The Maverick.
-    - Log .heron/logs/agents/live-core-ten--schedule-spec-parser-swarm-2026-03-31T22-52-52-524Z.json.
-  started_at: 2026-03-31T22:34:45.803Z
-winning_candidate: The Architect
+    - pending
+winning_candidate: Pending
 checks:
   lint: pending
   typecheck: pending
-  playwright: pass
+  playwright: pending
 notes:
-  - Swarm run failure: The Pragmatist phase=mvp phase_index=3 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-3/the-pragmatist/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm round: phase=mvp phase_index=3 round=2 personas=The Architect, The Pragmatist, The Maverick pass=3/3 best=The Architect pass 97.6
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=2 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=2 review=pass weighted=96.6 mode=code critic=skipped
-  - Swarm run failure: The Pragmatist phase=mvp phase_index=3 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-3/the-pragmatist/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm run failure: The Architect phase=mvp phase_index=3 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-3/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm round: phase=mvp phase_index=3 round=1 personas=The Architect, The Pragmatist, The Maverick pass=3/3 best=The Architect pass 97.6
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm run failure: The Pragmatist phase=mvp phase_index=2 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-2/the-pragmatist/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm run failure: The Architect phase=mvp phase_index=2 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-2/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm round: phase=mvp phase_index=2 round=2 personas=The Architect, The Pragmatist, The Maverick pass=3/3 best=The Architect pass 97.6
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm run failure: The Pragmatist phase=mvp phase_index=2 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-2/the-pragmatist/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm run failure: The Architect phase=mvp phase_index=2 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-2/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm round: phase=mvp phase_index=2 round=1 personas=The Architect, The Pragmatist, The Maverick pass=3/3 best=The Architect pass 97.6
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm run failure: The Architect phase=mvp phase_index=1 round=2 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-1/the-architect/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=pass weighted=97.6
-  - Swarm round: phase=mvp phase_index=1 round=2 personas=The Architect, The Pragmatist, The Maverick pass=3/3 best=The Architect pass 97.6
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=pass weighted=96.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm run failure: The Maverick phase=mvp phase_index=1 round=1 error=Timed out waiting for a completed pi session in /tmp/heron-candidates/live-core-ten-schedule-spec-parser/mvp-1/the-maverick/workspace/.heron/pi_sessions stdout: stderr: | salvaged workspace review=fail weighted=45.3
-  - Swarm round: phase=mvp phase_index=1 round=1 personas=The Architect, The Pragmatist, The Maverick pass=2/3 best=The Architect pass 97.6
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=er weighted=0 mode=workspace critic=skipped
-  - Swarm candidate: persona=The Maverick phase=mvp phase_index=1 round=1 review=fail weighted=45.3 mode=code critic=skipped
-  - Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
-  - Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
   - Project benchmark: live-core-ten
   - Task slug: schedule-spec-parser
   - Task tags: parser, structure, validation, modularity

@@ -1,23 +1,31 @@
 function mergeIntervals(intervals) {
-  if (!intervals || intervals.length === 0) return [];
-
-  const sorted = intervals
-    .map(([start, end]) => [Math.min(start, end), Math.max(start, end)])
+  // Create a deep copy of the intervals to avoid mutating the caller input
+  // We only need a shallow copy of the outer array and the inner arrays since they are small pairs
+  const sortedIntervals = intervals
+    .map((interval) => [...interval])
     .sort((a, b) => a[0] - b[0]);
-  const result = [sorted[0].slice()];
 
-  for (let i = 1; i < sorted.length; i++) {
-    const current = sorted[i];
-    const last = result[result.length - 1];
+  if (sortedIntervals.length === 0) {
+    return [];
+  }
 
-    if (current[0] <= last[1]) {
-      last[1] = Math.max(last[1], current[1]);
+  const merged = [];
+  let currentInterval = sortedIntervals[0];
+
+  for (let i = 1; i < sortedIntervals.length; i++) {
+    const nextInterval = sortedIntervals[i];
+
+    // If the intervals overlap or touch, merge them
+    if (nextInterval[0] <= currentInterval[1]) {
+      currentInterval[1] = Math.max(currentInterval[1], nextInterval[1]);
     } else {
-      result.push(current.slice());
+      merged.push(currentInterval);
+      currentInterval = nextInterval;
     }
   }
 
-  return result;
+  merged.push(currentInterval);
+  return merged;
 }
 
 module.exports = {

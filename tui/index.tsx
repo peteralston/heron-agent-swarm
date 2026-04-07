@@ -86,21 +86,18 @@ function wrapText(text: string, width: number, maxLines: number): string[] {
   return lines;
 }
 
-function roleTag(agent: AgentCard): string {
-  if (agent.isLead) return "LEAD";
-  if (agent.isSupport) return "SUPPORT";
-  return "CORE";
-}
-
 function AgentCardView({ agent, isWinner }: { agent: AgentCard; isWinner: boolean }) {
+  const strategyLines = wrapText(agent.strategy || "working the contract", 31, 2);
   return (
     <Box
       flexDirection="column"
       width={34}
+      height={11}
       marginRight={1}
       paddingLeft={1}
       borderStyle="round"
       borderColor={agent.accent}
+      justifyContent="flex-start"
     >
       <Box>
         <Text color={agent.accent}>{truncate(agent.name, 28)}</Text>
@@ -108,9 +105,14 @@ function AgentCardView({ agent, isWinner }: { agent: AgentCard; isWinner: boolea
       </Box>
       <Text>{truncate(`${agent.benchmarkFit || "unknown"} - ${agent.liveState}`, 31)}</Text>
       <Text color={statusColor(agent.status)}>{truncate(statusLabel(agent.status), 31)}</Text>
-      <Text>{truncate(`round HS ${agent.roundScore} | latest ${agent.latestScore}`, 31)}</Text>
+      <Text>{truncate(`high ${agent.roundScore} | latest ${agent.latestScore}`, 31)}</Text>
       <Text>{truncate(`attempts ${agent.attempts} | wins ${agent.wins} | passes ${agent.passes}`, 31)}</Text>
       <Text>{truncate(agent.focus, 31)}</Text>
+      {strategyLines.map((line, index) => (
+        <Text key={`${agent.name}-strategy-${index}`} color="gray">
+          {truncate(line, 31)}
+        </Text>
+      ))}
     </Box>
   );
 }
@@ -137,9 +139,10 @@ function ProjectMapNodeView({ node }: { node: ProjectMapNode }) {
   return (
     <Box marginLeft={indent} flexDirection="column">
       <Box>
-        <Text color={node.accent}>
-          {connector} {String(node.order).padStart(2, "0")}
-        </Text>
+        <Box width={5}>
+          <Text color={node.accent}>{connector}</Text>
+          <Text color={node.accent}>{` ${String(node.order).padStart(2, "0")}`}</Text>
+        </Box>
         <Text color={titleColor}> {titleLines[0] || ""}</Text>
       </Box>
       {titleLines.slice(1).map((line, index) => (
@@ -196,26 +199,24 @@ const App = () => {
   const isPresent = (agent: AgentCard | undefined): agent is AgentCard => Boolean(agent);
   const leads = starters.filter((agent) => agent.isLead);
   const alternates = starters.filter((agent) => !agent.isLead && agent.isSupport);
-  const bench = starters.filter((agent) => !agent.isLead && !agent.isSupport);
   const firstRow = [leads[0], alternates[0], alternates[1]].filter(isPresent);
-  const secondRow = [bench[0], bench[1], bench[2]].filter(isPresent);
   const activeSprintAgents = [leads[0], alternates[0], alternates[1]]
     .filter(isPresent)
     .sort((left, right) => {
+      const leftHigh = numericScore(left.roundScore);
+      const rightHigh = numericScore(right.roundScore);
+      if (leftHigh !== rightHigh) {
+        return rightHigh - leftHigh;
+      }
       const leftLatest = numericScore(left.latestScore);
       const rightLatest = numericScore(right.latestScore);
       if (leftLatest !== rightLatest) {
         return rightLatest - leftLatest;
       }
-      const leftRound = numericScore(left.roundScore);
-      const rightRound = numericScore(right.roundScore);
-      if (leftRound !== rightRound) {
-        return rightRound - leftRound;
-      }
       return left.name.localeCompare(right.name);
     });
-  const inLead = activeSprintAgents.find((agent) => numericScore(agent.latestScore) >= 0);
-  const lastRoundLeader = activeSprintAgents.find((agent) => numericScore(agent.roundScore) >= 0);
+  const inLead = activeSprintAgents.find((agent) => numericScore(agent.roundScore) >= 0);
+  const lastRoundLeader = activeSprintAgents.find((agent) => numericScore(agent.lastRoundScore) >= 0);
 
   useEffect(() => {
     const refresh = setInterval(() => {
@@ -240,14 +241,14 @@ const App = () => {
                 <Text color={inLead?.accent || "white"}>
                   {truncate((inLead?.name || "--").replace(/^The\s+/, ""), 20)}
                 </Text>
-                <Text>{` ${inLead?.latestScore || "--"}`}</Text>
+                <Text>{` ${inLead?.roundScore || "--"}`}</Text>
               </Box>
               <Box>
                 <Text>Last Round: </Text>
                 <Text color={lastRoundLeader?.accent || "white"}>
                   {truncate((lastRoundLeader?.name || "--").replace(/^The\s+/, ""), 18)}
                 </Text>
-                <Text>{` ${lastRoundLeader?.roundScore || "--"}`}</Text>
+                <Text>{` ${lastRoundLeader?.lastRoundScore || "--"}`}</Text>
               </Box>
             {activeSprintAgents.map((agent) => (
               <Box key={`sprint-${agent.name}`}>
@@ -272,16 +273,16 @@ const App = () => {
             </Box>
           </Box>
 
-          <Box flexDirection="column" marginTop={1} width={105} borderStyle="round" borderColor="gray" paddingLeft={1}>
+          <Box flexDirection="column" marginTop={1} width={67} borderStyle="round" borderColor="gray" paddingLeft={1}>
             <Box>
               <Text color="yellowBright">{runtime.statusLabel}</Text>
               <Box marginLeft={1}>
                 <Text color="white">{runtime.activitySpinner}</Text>
               </Box>
             </Box>
-            <Text color="white">{truncate(runtime.statusLines[0] || "", 101)}</Text>
-            <Text color="white">{truncate(runtime.statusLines[1] || "", 101)}</Text>
-            <Text>{truncate(`checks ${runtime.checksSummary}`, 101)}</Text>
+            <Text color="white">{truncate(runtime.statusLines[0] || "", 62)}</Text>
+            <Text color="white">{truncate(runtime.statusLines[1] || "", 62)}</Text>
+            <Text>{truncate(`checks ${runtime.checksSummary}`, 62)}</Text>
           </Box>
 
           <Box marginTop={1}>
@@ -291,16 +292,6 @@ const App = () => {
           </Box>
           <Box>
             {firstRow.map((agent) => (
-              <AgentCardView key={agent.name} agent={agent} isWinner={agent.name === currentWinner} />
-            ))}
-          </Box>
-          <Box marginTop={1}>
-            <SlotHeader label="BENCH" />
-            <SlotHeader label="BENCH" />
-            <SlotHeader label="BENCH" />
-          </Box>
-          <Box>
-            {secondRow.map((agent) => (
               <AgentCardView key={agent.name} agent={agent} isWinner={agent.name === currentWinner} />
             ))}
           </Box>

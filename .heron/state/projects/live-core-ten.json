@@ -2,12 +2,14 @@
   "projectSlug": "live-core-ten",
   "title": "Live ten-task swarm project",
   "source": "benchmark-project",
-  "startedAt": "2026-03-31T21:23:02.609Z",
-  "updatedAt": "2026-04-01T00:10:42.652Z",
-  "status": "completed",
-  "currentTask": "",
-  "completedTasks": [
-    "live-core-ten--normalize-user-request",
+  "startedAt": "2026-04-06T00:46:20.939Z",
+  "completedAt": "",
+  "updatedAt": "2026-04-06T22:37:54.018Z",
+  "status": "running",
+  "currentTask": "live-core-ten--normalize-user-request",
+  "completedTasks": [],
+  "issueTasks": [],
+  "blockedTasks": [
     "live-core-ten--env-config-resolver",
     "live-core-ten--workflow-ticket-machine",
     "live-core-ten--retry-plan-builder",
@@ -18,10 +20,6 @@
     "live-core-ten--dependency-build-order",
     "live-core-ten--grid-shortest-path"
   ],
-  "issueTasks": [
-    "live-core-ten--markdown-heading-index"
-  ],
-  "blockedTasks": [],
   "totalTasks": 10,
   "lastError": ""
 }

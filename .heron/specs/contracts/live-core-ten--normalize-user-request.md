@@ -8,11 +8,11 @@ Normalize create-user requests predictably
 - Outputs: an implementation that satisfies the sprint objective and survives Sage review.
 - Interfaces: preserve existing Heron CLI, TUI, and local file contracts unless the sprint notes say otherwise.
 - Performance bounds: stay within the local-first scaffold and avoid unnecessary complexity.
-- Context budget: requested 24576, effective 24064, model max 65536; 120000 / 120000 tokens remaining for the sprint budget.
+- Context budget: requested 12288, effective 11776, model max 16384; 120000 / 120000 tokens remaining for the sprint budget.
 - Non-goals: do not rewrite unrelated Heron subsystems while executing this unit.
 
 ## Acceptance Criteria
-- Move the sprint from `acceptance` round 5 toward a verifiable completion state.
+- Move the sprint from `acceptance` round 1 toward a verifiable completion state.
 - Preserve compatibility with the current starter roster: The Pragmatist, The Operator, The Architect.
 - Respect carried-forward notes and references from the prior sprint chain.
 
@@ -34,37 +34,16 @@ Normalize create-user requests predictably
 - Playwright MCP checks: use the Sage server where browser validation is relevant
 
 ## Retrospective Hooks
-- What should be captured if this sprint wins: Swarm candidate: persona=The Operator phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- What failure modes should be remembered if it loses: Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
+- What should be captured if this sprint wins: Swarm recovered: persona=The Operator phase=mvp phase_index=1 round=1 review=pass weighted=96.6
+- What failure modes should be remembered if it loses: Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=pass weighted=96.6 mode=code critic=skipped
 
 ## Carry Forward Notes
-- Swarm candidate: persona=The Operator phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=3 round=1 review=fail weighted=68 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=3 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=2 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=2 review=fail weighted=68 mode=code critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=2 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=2 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=ev weighted=0 mode=workspace critic=skipped
-- Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=fail weighted=68 mode=code critic=skipped
-- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
-- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=pass weighted=97.6 mode=code critic=skipped
+- Swarm recovered: persona=The Operator phase=mvp phase_index=1 round=1 review=pass weighted=96.6
+- Swarm candidate: persona=The Operator phase=mvp phase_index=1 round=1 review=pass weighted=96.6 mode=code critic=skipped
+- Swarm recovered: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=96.6
+- Swarm candidate: persona=The Pragmatist phase=mvp phase_index=1 round=1 review=pass weighted=96.6 mode=code critic=skipped
+- Swarm candidate: persona=The Architect phase=mvp phase_index=1 round=1 review=pass weighted=96.6 mode=code critic=skipped
+- Paper Lantern kickoff: *Paper Lantern explored 114 unique papers.* Based on 1 paper, the research shows three ways to make JSON‑based user registration validation much faster in a Node.js service. First, the schema can be turned into a tiny program once and then run for every request, which cuts the work the validator does at runtime. Second
 - Project benchmark: live-core-ten
 - Task slug: normalize-user-request
 - Task tags: validation, api, failure-handling, clarity

@@ -1,48 +1,39 @@
 function resolveEnvConfig(input) {
-  if (!input || typeof input !== "object") {
-    throw new Error("input must be an object");
-  }
+  const {
+    service_name,
+    region = "us-east-1",
+    port = 3000,
+    debug = false,
+  } = input;
 
-  const { service_name, region, port, debug } = input;
+  const normalizedServiceName = typeof service_name === "string" ? service_name.trim() : "";
 
-  // Validate service_name is required and non-empty
-  if (service_name == null || (typeof service_name === "string" && service_name.trim() === "")) {
+  if (!normalizedServiceName) {
     throw new Error("service_name is required");
   }
 
-  // Normalize service_name: trim whitespace
-  const normalizedServiceName = service_name.toString().trim();
+  const normalizedRegion = typeof region === "string" ? region.trim().toLowerCase() : "us-east-1";
 
-  // Normalize region: lowercase, default to us-east-1
-  const normalizedRegion = (region != null ? region.toString().toLowerCase() : "us-east-1");
-
-  // Validate and coerce port
-  let normalizedPort;
-  if (port == null) {
-    normalizedPort = 3000;
-  } else {
-    normalizedPort = Number(port);
-    if (Number.isNaN(normalizedPort) || normalizedPort < 1 || normalizedPort > 65535) {
-      throw new Error("port must be between 1 and 65535");
-    }
+  let normalizedPort = port;
+  if (typeof port === "string") {
+    normalizedPort = parseInt(port, 10);
   }
 
-  // Validate and coerce debug
-  let normalizedDebug;
-  if (debug == null) {
-    normalizedDebug = false;
-  } else if (typeof debug === "boolean") {
-    normalizedDebug = debug;
-  } else if (typeof debug === "string") {
-    const lower = debug.toLowerCase();
-    if (lower === "true" || lower === "1" || lower === "yes") {
+  if (isNaN(normalizedPort) || normalizedPort < 1 || normalizedPort > 65535) {
+    throw new Error("port must be between 1 and 65535");
+  }
+
+  let normalizedDebug = debug;
+  if (typeof debug === "string") {
+    const lowerDebug = debug.trim().toLowerCase();
+    if (lowerDebug === "true") {
       normalizedDebug = true;
-    } else if (lower === "false" || lower === "0" || lower === "no") {
+    } else if (lowerDebug === "false") {
       normalizedDebug = false;
     } else {
       throw new Error("debug must be boolean-like");
     }
-  } else {
+  } else if (typeof debug !== "boolean") {
     throw new Error("debug must be boolean-like");
   }
 
@@ -57,3 +48,4 @@ function resolveEnvConfig(input) {
 module.exports = {
   resolveEnvConfig,
 };
+

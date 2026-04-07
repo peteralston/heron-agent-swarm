@@ -1,26 +1,19 @@
 function buildDependencyOrder(nodes, edges) {
   const nodeSet = new Set(nodes);
-
-  for (const [from, to] of edges) {
-    if (!nodeSet.has(from)) {
-      throw new Error(`unknown node: ${from}`);
-    }
-    if (!nodeSet.has(to)) {
-      throw new Error(`unknown node: ${to}`);
-    }
-  }
-
-  const graph = new Map();
+  const adj = new Map();
   const inDegree = new Map();
 
   for (const node of nodes) {
-    graph.set(node, []);
+    adj.set(node, []);
     inDegree.set(node, 0);
   }
 
-  for (const [from, to] of edges) {
-    graph.get(from).push(to);
-    inDegree.set(to, inDegree.get(to) + 1);
+  for (const [u, v] of edges) {
+    if (!nodeSet.has(u) || !nodeSet.has(v)) {
+      throw new Error("unknown node reference");
+    }
+    adj.get(u).push(v);
+    inDegree.set(v, inDegree.get(v) + 1);
   }
 
   const queue = [];
@@ -31,14 +24,15 @@ function buildDependencyOrder(nodes, edges) {
   }
 
   const result = [];
-  while (queue.length > 0) {
-    const node = queue.shift();
-    result.push(node);
+  let head = 0;
+  while (head < queue.length) {
+    const u = queue[head++];
+    result.push(u);
 
-    for (const neighbor of graph.get(node)) {
-      inDegree.set(neighbor, inDegree.get(neighbor) - 1);
-      if (inDegree.get(neighbor) === 0) {
-        queue.push(neighbor);
+    for (const v of adj.get(u)) {
+      inDegree.set(v, inDegree.get(v) - 1);
+      if (inDegree.get(v) === 0) {
+        queue.push(v);
       }
     }
   }

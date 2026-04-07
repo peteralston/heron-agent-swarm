@@ -1,95 +1,79 @@
 function advanceTicket(state, action) {
-  if (state.history === null) {
-    throw new Error("invalid state: history must be an array");
+  const { status: currentStatus, assignee: currentAssignee, history: currentHistory } = state;
+
+  if (!Array.isArray(currentHistory)) {
+    throw new Error("history must be an array");
   }
 
-  const { status } = state;
-  const { type } = action;
+  let nextStatus = currentStatus;
+  let nextAssignee = currentAssignee;
+  let newHistoryEntry = null;
 
-  const history = [...state.history];
-
-  switch (type) {
-    case "assign": {
-      if (status !== "todo") {
-        throw new Error(`invalid transition: ${status} -> assigned`);
-      }
+  switch (action.type) {
+    case "assign":
       if (!action.assignee || action.assignee.trim() === "") {
-        throw new Error("assignee is required and must be non-empty");
+        throw new Error("assignee is required and cannot be empty");
       }
-      history.push(`assigned:${action.assignee}`);
-      return {
-        status: "assigned",
-        assignee: action.assignee,
-        history,
-      };
-    }
+      if (currentStatus !== "todo") {
+        throw new Error(`invalid transition: ${currentStatus} -> assigned`);
+      }
+      nextStatus = "assigned";
+      nextAssignee = action.assignee;
+      newHistoryEntry = `assigned:${action.assignee}`;
+      break;
 
-    case "start": {
-      if (status !== "assigned") {
-        throw new Error(`invalid transition: ${status} -> in_progress`);
+    case "start":
+      if (currentStatus !== "assigned") {
+        throw new Error(`invalid transition: ${currentStatus} -> start`);
       }
-      history.push("started");
-      return {
-        ...state,
-        status: "in_progress",
-        history,
-      };
-    }
+      nextStatus = "in_progress";
+      newHistoryEntry = "started";
+      break;
 
-    case "block": {
-      if (status !== "in_progress") {
-        throw new Error(`invalid transition: ${status} -> blocked`);
+    case "block":
+      if (currentStatus !== "in_progress") {
+        throw new Error(`invalid transition: ${currentStatus} -> block`);
       }
-      if (!action.reason || action.reason === "") {
-        throw new Error("reason is required and must be non-empty");
+      if (!action.reason || action.reason.trim() === "") {
+        throw new Error("reason is required and cannot be empty");
       }
-      history.push(`blocked:${action.reason}`);
-      return {
-        ...state,
-        status: "blocked",
-        history,
-      };
-    }
+      nextStatus = "blocked";
+      newHistoryEntry = `blocked:${action.reason}`;
+      break;
 
-    case "resume": {
-      if (status !== "blocked") {
-        throw new Error(`invalid transition: ${status} -> in_progress`);
+    case "resume":
+      if (currentStatus !== "blocked") {
+        throw new Error(`invalid transition: ${currentStatus} -> resume`);
       }
-      history.push("resumed");
-      return {
-        ...state,
-        status: "in_progress",
-        history,
-      };
-    }
+      nextStatus = "in_progress";
+      newHistoryEntry = "resumed";
+      break;
 
-    case "complete": {
-      if (status !== "in_progress") {
-        throw new Error(`invalid transition: ${status} -> complete`);
+    case "complete":
+      if (currentStatus !== "in_progress") {
+        throw new Error(`invalid transition: ${currentStatus} -> complete`);
       }
-      history.push("completed");
-      return {
-        ...state,
-        status: "done",
-        history,
-      };
-    }
+      nextStatus = "done";
+      newHistoryEntry = "completed";
+      break;
 
-    case "cancel": {
-      if (status !== "assigned") {
-        throw new Error(`invalid transition: ${status} -> canceled`);
+    case "cancel":
+      if (currentStatus !== "assigned") {
+        throw new Error(`invalid transition: ${currentStatus} -> cancel`);
       }
-      history.push("canceled");
-      return {
-        ...state,
-        status: "canceled",
-        history,
-      };
-    }
+      nextStatus = "canceled";
+      newHistoryEntry = "canceled";
+      break;
 
     default:
-      throw new Error(`unknown action type: ${type}`);
+      throw new Error(`unsupported action: ${action.type}`);
   }
+
+  return {
+    status: nextStatus,
+    assignee: nextAssignee,
+    history: [...currentHistory, newHistoryEntry],
+  };
 }
 
 module.exports = {

@@ -13,6 +13,7 @@ export type AgentCard = {
   name: string;
   shortName: string;
   focus: string;
+  strategy: string;
   accent: string;
   rosterStatus: "starter" | "bench";
   isLead: boolean;
@@ -22,6 +23,7 @@ export type AgentCard = {
   preferredModes: string[];
   operatorNote: string;
   roundScore: string;
+  lastRoundScore: string;
   latestScore: string;
   attempts: number;
   wins: number;
@@ -126,6 +128,13 @@ type ProjectSessionState = {
   completedAt?: string;
 };
 
+type ModelRuntimeState = {
+  syncedAt?: string;
+  validSwarm?: boolean;
+  pauseReason?: string;
+  roles?: Record<string, string>;
+};
+
 function formatClock(timestampMs: number): string {
   const date = new Date(timestampMs);
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}:${String(date.getSeconds()).padStart(2, "0")}`;
@@ -165,6 +174,7 @@ const workspaceRoot = path.resolve(process.cwd(), "..");
 const heronRoot = path.join(workspaceRoot, ".heron");
 const heronConfigPath = path.join(heronRoot, "heron-config.yaml");
 const modelsConfigPath = path.join(heronRoot, "models.yaml");
+const modelRuntimeStatePath = path.join(heronRoot, "state", "model-runtime.json");
 const sprintDir = path.join(heronRoot, "sprints", "active");
 const activeSprintPointerPath = path.join(heronRoot, "state", "active-sprint.txt");
 const memoryPath = path.join(heronRoot, "memory", "honcho", "lessons_learned_retrospectives.md");
@@ -187,8 +197,8 @@ const accentByColor: Record<string, string> = {
 
 const accentByName: Record<string, string> = {
   "The Minimalist": "white",
-  "The Architect": "#ff9e64",
-  "The Pragmatist": "green",
+  "The Architect": "#a3b8ff",
+  "The Pragmatist": "#7edbff",
   "The Empath": "cyan",
   "The Formalist": "yellow",
   "The Operator": "blue",
@@ -248,6 +258,14 @@ function readTaskPacket(filePath: string): Record<string, unknown> | null {
     return JSON.parse(readText(filePath)) as Record<string, unknown>;
   } catch {
     return null;
+  }
+}
+
+function readModelRuntimeState(): ModelRuntimeState {
+  try {
+    return JSON.parse(readText(modelRuntimeStatePath)) as ModelRuntimeState;
+  } catch {
+    return {};
   }
 }
 
@@ -678,6 +696,14 @@ function resolveAgentStatus(sprintStatus: string, latestRunStatus: string, sageS
   return "ready";
 }
 
+function extractPersonaFromNote(note: string): string {
+  return note.match(/persona=(.+?) phase=/)?.[1]
+    ?? note.match(/persona=(.+?) mode=/)?.[1]
+    ?? note.match(/persona=(.+?) status=/)?.[1]
+    ?? note.match(/persona=(.+?) review=/)?.[1]
+    ?? "candidate";
+}
+
 function roundBudgetFromComplexity(complexity: string): { mvpRounds: number; polishRounds: number } {
   switch (complexity) {
     case "low":
@@ -873,7 +899,7 @@ function titleMode(mode: string): string {
 function summarizeRecentNote(note: string): string {
   const clean = String(note || "").replace(/[^\x20-\x7E]/g, "").trim();
   if (clean.startsWith("Swarm candidate: ")) {
-    const botPersona = clean.match(/persona=(.+?) review=/)?.[1] ?? clean.match(/persona=(.+?) mode=/)?.[1] ?? "candidate";
+    const botPersona = extractPersonaFromNote(clean);
     const phase = clean.match(/phase=([^ ]+)/)?.[1] ?? "phase";
     const round = clean.match(/round=([^ ]+)/)?.[1] ?? "?";
     const weighted = clean.match(/weighted=([^ ]+)/)?.[1] ?? "?";
@@ -898,7 +924,7 @@ function summarizeRecentNote(note: string): string {
     return `${phase} phase closed after round ${round} because ${reason}.`;
   }
   if (clean.startsWith("Sage review: ")) {
-    const botPersona = clean.match(/persona=(.+?) mode=/)?.[1] ?? clean.match(/persona=(.+?) status=/)?.[1] ?? "candidate";
+    const botPersona = extractPersonaFromNote(clean);
     const status = clean.match(/status=([^ ]+)/)?.[1] ?? "pending";
     const weighted = clean.match(/weighted=([^ ]+)/)?.[1] ?? "?";
     return `Sage marked ${botPersona} ${status} at ${weighted}.`;
@@ -1077,6 +1103,110 @@ function latestPersonaStopReason(sprintSlug: string, personaName: string): strin
   return stopReason;
 }
 
+function latestPersonaStrategy(sprintSlug: string, personaName: string, fallback: string): string {
+  const sessionPath = latestPersonaSessionPath(sprintSlug, personaName);
+  if (!sessionPath) {
+    return fallback;
+  }
+  const lines = safeReadText(sessionPath, "").split("\n").filter(Boolean);
+  const pendingCalls = new Map<string, { name: string; path: string; command: string }>();
+  let explicitStrategy = "";
+  let sawLs = false;
+  let sawReadTest = false;
+  let sawReadSolution = false;
+  let sawEditSuccess = false;
+  let sawEditError = false;
+  let sawVerify = false;
+  let sawBash = false;
+
+  for (const line of lines) {
+    try {
+      const entry = JSON.parse(line) as {
+        type?: string;
+        message?: {
+          role?: string;
+          content?: Array<{
+            type?: string;
+            id?: string;
+            name?: string;
+            arguments?: { path?: string; command?: string };
+          }>;
+          toolCallId?: string;
+          toolName?: string;
+          isError?: boolean;
+        };
+      };
+      if (entry.type !== "message" || !entry.message) {
+        continue;
+      }
+      if (entry.message.role === "assistant") {
+        for (const part of entry.message.content || []) {
+          if (part.type === "text" && typeof (part as { text?: string }).text === "string") {
+            const text = String((part as { text?: string }).text || "").trim();
+            const strategy = text.match(/(?:^|\n)Strategy:\s*(.+)$/im)?.[1]?.trim() || "";
+            if (strategy && !explicitStrategy) {
+              explicitStrategy = truncateInlineValue(strategy.replace(/\.$/, "").trim(), 31);
+            }
+          }
+        }
+        for (const part of entry.message.content || []) {
+          if (part.type !== "toolCall" || !part.id) {
+            continue;
+          }
+          pendingCalls.set(part.id, {
+            name: part.name || "",
+            path: part.arguments?.path || "",
+            command: part.arguments?.command || "",
+          });
+        }
+        continue;
+      }
+      if (entry.message.role !== "toolResult" || !entry.message.toolCallId) {
+        continue;
+      }
+      const pending = pendingCalls.get(entry.message.toolCallId);
+      const toolName = entry.message.toolName || pending?.name || "";
+      const toolPath = pending?.path || "";
+      const toolCommand = pending?.command || "";
+      const isError = Boolean(entry.message.isError);
+      if (toolName === "ls" && !isError) {
+        sawLs = true;
+      }
+      if (toolName === "read" && !isError) {
+        if (toolPath.endsWith("test.cjs")) sawReadTest = true;
+        if (toolPath.endsWith("solution.cjs")) sawReadSolution = true;
+      }
+      if (toolName === "edit") {
+        if (isError) {
+          sawEditError = true;
+        } else {
+          sawEditSuccess = true;
+        }
+      }
+      if (toolName === "bash") {
+        sawBash = true;
+        if (!isError && /node\s+test\.cjs/.test(toolCommand)) {
+          sawVerify = true;
+        }
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  if (explicitStrategy) return explicitStrategy;
+  if (sawEditSuccess && sawVerify && sawReadTest) return "read tests, patch, verify";
+  if (sawEditSuccess && sawEditError) return "patch, refine, verify";
+  if (sawEditSuccess && sawVerify) return "patch target, then verify";
+  if (sawReadTest && sawEditSuccess) return "read tests, patch fast";
+  if (sawReadSolution && sawEditSuccess) return "inspect code, then refine";
+  if (sawEditSuccess) return "patch target directly";
+  if (sawReadTest) return "inspect tests first";
+  if (sawLs) return "scan task files";
+  if (sawBash) return "verify assumptions";
+  return fallback;
+}
+
 function failureStateForPersona(notes: string[], phaseName: string, roundNumber: string, personaName: string): string {
   const relevant = notes.find((note) =>
     note.startsWith("Swarm run failure: ")
@@ -1099,7 +1229,7 @@ function candidateNoteForPersona(notes: string[], phaseName: string, roundNumber
     }
     const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "";
     const round = note.match(/round=([^ ]+)/)?.[1] ?? "";
-    const persona = note.match(/persona=(.+?) review=/)?.[1] ?? note.match(/persona=(.+?) mode=/)?.[1] ?? "";
+    const persona = extractPersonaFromNote(note);
     if (phase !== phaseName || round !== roundNumber || persona !== personaName) {
       continue;
     }
@@ -1135,32 +1265,37 @@ function candidateDisplayForPersona(
   latestRunStatus: string,
   isWinner: boolean,
   latestRunWeighted: string,
-  sageStatus: string
+  sageStatus: string,
+  phaseHighScores: Map<string, string>,
+  phaseLatestScores: Map<string, string>
 ): { roundScore: string; latestScore: string } {
+  const historicalHigh = phaseHighScores.get(personaName) || "--";
+  const historicalLatest = phaseLatestScores.get(personaName) || "--";
   const candidateNote = candidateNoteForPersona(notes, phaseName, roundNumber, personaName);
   if (candidateNote) {
     if (candidateNote.review === "pass") {
       const display = candidateNote.weighted || "--";
-      return { roundScore: display, latestScore: display };
+      return { roundScore: historicalHigh !== "--" ? historicalHigh : display, latestScore: display };
     }
     if (candidateNote.review === "er" || candidateNote.review === "ev") {
-      return { roundScore: candidateNote.review, latestScore: candidateNote.review };
+      return { roundScore: historicalHigh, latestScore: candidateNote.review };
     }
     if (candidateNote.review === "fail") {
-      return { roundScore: "no", latestScore: "no" };
+      return { roundScore: historicalHigh, latestScore: "no" };
     }
   }
   const failureCode = failureStateForPersona(notes, phaseName, roundNumber, personaName);
   if (latestRunStatus !== "running" && isWinner) {
     if (sageStatus === "pass") {
-      return { roundScore: latestRunWeighted || "--", latestScore: latestRunWeighted || "--" };
+      const display = latestRunWeighted || "--";
+      return { roundScore: historicalHigh !== "--" ? historicalHigh : display, latestScore: display };
     }
     if (sageStatus === "fail") {
-      return { roundScore: "no", latestScore: "no" };
+      return { roundScore: historicalHigh, latestScore: "no" };
     }
   }
   if (failureCode) {
-    return { roundScore: failureCode, latestScore: failureCode };
+    return { roundScore: historicalHigh, latestScore: failureCode };
   }
   const roundNote = notes.find((note) =>
     note.startsWith("Swarm round: ")
@@ -1172,11 +1307,14 @@ function candidateDisplayForPersona(
     const weighted = roundNote.match(/(?:pass|fail) ([0-9.]+)/)?.[1] ?? "";
     const passed = roundNote.includes(`best=${personaName} pass `);
     if (passed && weighted) {
-      return { roundScore: weighted, latestScore: weighted };
+      return { roundScore: historicalHigh !== "--" ? historicalHigh : weighted, latestScore: weighted };
     }
-    return { roundScore: "no", latestScore: "no" };
+    return { roundScore: historicalHigh, latestScore: "no" };
   }
-  return { roundScore: "--", latestScore: "--" };
+  return {
+    roundScore: historicalHigh,
+    latestScore: historicalLatest,
+  };
 }
 
 function liveStateForPersona(
@@ -1220,15 +1358,85 @@ function phaseScoresFromNotes(notes: string[], phaseName: string): Map<string, s
     if (phase !== phaseName) {
       continue;
     }
-    const persona = note.match(/persona=(.+?) review=/)?.[1] ?? note.match(/persona=(.+?) mode=/)?.[1] ?? "";
+    const persona = extractPersonaFromNote(note);
+    const review = note.match(/review=([^ ]+)/)?.[1] ?? "";
     const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "";
-    if (!persona || !weighted) {
+    if (!persona || !weighted || review !== "pass") {
       continue;
     }
     const previous = Number.parseFloat(scores.get(persona) || "0");
     const next = Number.parseFloat(weighted || "0");
     if (!scores.has(persona) || next > previous) {
       scores.set(persona, weighted);
+    }
+  }
+  return scores;
+}
+
+function phaseLatestScoresFromNotes(notes: string[], phaseName: string): Map<string, string> {
+  const scores = new Map<string, string>();
+  for (const note of notes) {
+    if (!note.startsWith("Swarm candidate: ")) {
+      continue;
+    }
+    const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "";
+    if (phase !== phaseName) {
+      continue;
+    }
+    const persona = extractPersonaFromNote(note);
+    const review = note.match(/review=([^ ]+)/)?.[1] ?? "";
+    const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "";
+    if (!persona || scores.has(persona)) {
+      continue;
+    }
+    if (review === "pass" && weighted) {
+      scores.set(persona, weighted);
+      continue;
+    }
+    if (review === "fail") {
+      scores.set(persona, "no");
+      continue;
+    }
+    if (review === "er" || review === "ev") {
+      scores.set(persona, review);
+    }
+  }
+  return scores;
+}
+
+function latestRoundScoresFromNotes(notes: string[], phaseName: string): Map<string, string> {
+  const scores = new Map<string, string>();
+  let latestRound = "";
+  let latestPhaseIndex = "";
+  for (const note of notes) {
+    if (!note.startsWith("Swarm candidate: ")) {
+      continue;
+    }
+    const phase = note.match(/phase=([^ ]+)/)?.[1] ?? "";
+    if (phase !== phaseName) {
+      continue;
+    }
+    const phaseIndex = note.match(/phase_index=([^ ]+)/)?.[1] ?? "";
+    const round = note.match(/round=([^ ]+)/)?.[1] ?? "";
+    if (!latestRound) {
+      latestRound = round;
+      latestPhaseIndex = phaseIndex;
+    }
+    if (round !== latestRound || phaseIndex !== latestPhaseIndex) {
+      continue;
+    }
+    const persona = extractPersonaFromNote(note);
+    const review = note.match(/review=([^ ]+)/)?.[1] ?? "";
+    const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "";
+    if (!persona || scores.has(persona)) {
+      continue;
+    }
+    if (review === "pass" && weighted) {
+      scores.set(persona, weighted);
+    } else if (review === "fail") {
+      scores.set(persona, "no");
+    } else if (review === "er" || review === "ev") {
+      scores.set(persona, review);
     }
   }
   return scores;
@@ -1269,7 +1477,7 @@ function roundScoresFromNotes(notes: string[], phaseName: string, roundNumber: s
     if (phase !== phaseName || round !== roundNumber) {
       continue;
     }
-    const persona = note.match(/persona=(.+?) review=/)?.[1] ?? note.match(/persona=(.+?) mode=/)?.[1] ?? "";
+    const persona = extractPersonaFromNote(note);
     const weighted = note.match(/weighted=([^ ]+)/)?.[1] ?? "";
     if (!persona || !weighted) {
       continue;
@@ -1469,6 +1677,7 @@ function compactPersonaFocus(name: string, focus: string): string {
 export function loadRuntimeSnapshot(): RuntimeSnapshot {
   const config = safeReadText(heronConfigPath, "");
   const models = parseModels(safeReadText(modelsConfigPath, ""));
+  const modelRuntime = readModelRuntimeState();
   const sprintPath = configuredActiveSprintPath();
   const sprint = sprintPath ? safeReadText(sprintPath, "") : "";
   const sprintSlug = sprintPath ? path.basename(sprintPath, ".yaml") : "none";
@@ -1582,6 +1791,9 @@ export function loadRuntimeSnapshot(): RuntimeSnapshot {
     : sprintUpdatedAtMs;
   const activityFreshnessMs = Math.max(0, Date.now() - latestActivityAtMs);
   const statusLines = centralizedStatusLines(latestRunStatus, latestRunLog, latestEvents, sprintUpdatedAtMs);
+  if (modelRuntime.validSwarm === false) {
+    statusLines.unshift(modelRuntime.pauseReason || "Invalid model state for Swarm");
+  }
   const hasCommittedWinner = latestRunStatus === "completed";
   const effectiveWinningCandidate = hasCommittedWinner
     ? ((latestRunWinner && latestRunWinner !== "pending" ? latestRunWinner : "")
@@ -1592,9 +1804,8 @@ export function loadRuntimeSnapshot(): RuntimeSnapshot {
   const leads = new Set(listValues(sprint, "lead_personas"));
   const supports = new Set(listValues(sprint, "support_personas"));
   const phaseScores = phaseScoresFromNotes(notes, effectiveSessionMode.toLowerCase());
-  const roundScores = roundScoresFromNotes(notes, effectiveSessionMode.toLowerCase(), effectiveSprintRound);
-  const phaseBestScores = phaseBestScoresFromRoundNotes(notes, effectiveSessionMode.toLowerCase());
-  const roundBestScores = roundBestScoresFromRoundNotes(notes, effectiveSessionMode.toLowerCase(), effectiveSprintRound);
+  const phaseLatestScores = phaseLatestScoresFromNotes(notes, effectiveSessionMode.toLowerCase());
+  const latestRoundScores = latestRoundScoresFromNotes(notes, effectiveSessionMode.toLowerCase());
   const swarmStarterEntries = rawAgents.filter((agent) => agent.rosterStatus !== "bench");
   const agents = rawAgents.map((agent) => {
     const isLead = leads.has(agent.name);
@@ -1610,17 +1821,19 @@ export function loadRuntimeSnapshot(): RuntimeSnapshot {
     const liveActive = latestRunStatus === "running" && Boolean(liveRuntime?.activePersonas.includes(agent.name));
     const status = resolveAgentStatus(sprintStatus, latestRunStatus, sageStatus, isLead, isSupport, agent.name === effectiveWinningCandidate);
     const activeThisSprint = isLead || isSupport || liveActive || (Boolean(effectiveWinningCandidate) && agent.name === effectiveWinningCandidate);
-    const scoreDisplay = activeThisSprint
-      ? candidateDisplayForPersona(
-          notes,
-          effectiveSessionMode.toLowerCase(),
-          effectiveSprintRound,
-          agent.name,
-          latestRunStatus,
-          agent.name === effectiveWinningCandidate,
-          (latestRunWeighted || scopedValue(sprint, "sage", "weighted_total") || "").trim(),
-          scopedValue(sprint, "sage", "status") || ""
-        )
+    const scoreDisplay = agent.rosterStatus !== "bench"
+        ? candidateDisplayForPersona(
+            notes,
+            effectiveSessionMode.toLowerCase(),
+            effectiveSprintRound,
+            agent.name,
+            latestRunStatus,
+            agent.name === effectiveWinningCandidate,
+            (latestRunWeighted || scopedValue(sprint, "sage", "weighted_total") || "").trim(),
+            scopedValue(sprint, "sage", "status") || "",
+            phaseScores,
+            phaseLatestScores
+          )
       : { roundScore: "--", latestScore: "--" };
     const currentTask = isLead
       ? `leading ${sprintSlug}`
@@ -1632,6 +1845,13 @@ export function loadRuntimeSnapshot(): RuntimeSnapshot {
       shortName: personaShortName(agent.name),
       philosophy: philosophyByName[agent.name] ?? "Distinct software philosophy.",
       focus: compactPersonaFocus(agent.name, agent.focus ?? "general problem solving"),
+      strategy: agent.rosterStatus === "bench"
+        ? "relaxing off-sprint"
+        : latestPersonaStrategy(
+            sprintSlug,
+            agent.name,
+            liveActive ? "working the contract" : "ready for next attempt"
+          ),
       accent: accentByName[agent.name] ?? accentByColor[agent.color ?? ""] ?? "white",
       rosterStatus: (agent.rosterStatus as AgentCard["rosterStatus"]) ?? "starter",
       isLead,
@@ -1652,6 +1872,7 @@ export function loadRuntimeSnapshot(): RuntimeSnapshot {
       operatorNote: agent.operatorNote || "",
       attempts: stats.attempts,
       roundScore: scoreDisplay.roundScore,
+      lastRoundScore: latestRoundScores.get(agent.name) || "--",
       latestScore: scoreDisplay.latestScore,
       wins: stats.wins,
       passes: stats.passes,

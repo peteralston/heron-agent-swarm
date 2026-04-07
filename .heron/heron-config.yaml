@@ -68,13 +68,13 @@ paths:
   personas: .heron/personas
 
 knowledge:
-  default_provider: postgres-local
+  default_provider: paperlantern-code
   providers:
-    - alias: paperlantern-code
-      type: remote_mcp
-      enabled: false
-      endpoint: https://code.paperlantern.ai/mcp
-      auth_env_var: PAPERLANTERN_API_KEY
+  - alias: paperlantern-code
+    type: remote_mcp
+    enabled: true
+    endpoint: https://mcp.paperlantern.ai/chat/mcp
+    auth_env_var: PAPERLANTERN_API_KEY
       notes: Optional remote coding knowledge provider. Early-access/invite-only is expected.
     - alias: postgres-local
       type: local_mcp
@@ -84,15 +84,15 @@ knowledge:
       connection_env_var: HERON_KNOWLEDGE_POSTGRES_URL
       notes: Local read-only coding knowledge fallback backed by PostgreSQL.
   role_access:
-    manager: postgres-local
-    sage: postgres-local
+    manager: paperlantern-code
+    sage: paperlantern-code
     critic: postgres-local
     swarm: postgres-local
 
 manager:
   name: Heron
   role: flagship-manager
-  model_alias: nemotron-manager-local
+  model_alias: openai-swarm-lite
   harness: /home/pete/claw-code/rust/target/release/claw
   context_tokens: 128000
   thinking: high
@@ -108,9 +108,9 @@ manager:
 sage:
   name: The Sage
   role: objective-rubric-judge
-  model_alias: nemotron-judge-local
+  model_alias: gemma-4-moe-local
   fallback_model_alias: openai-flagship
-  context_tokens: 65536
+  context_tokens: 12288
   thinking: xhigh
   temperature: 0.0
   adversarial_mode: contract_negotiation
@@ -146,8 +146,8 @@ critic:
     - escalate only when design principles or mode expectations are materially violated
 
 swarm_defaults:
-  model_alias: qwen-bot-local
-  context_tokens: 65536
+  model_alias: gemma-bot-local
+  context_tokens: 12288
   thinking: high
   temperature: 0.2
 
@@ -157,7 +157,7 @@ swarm:
     color: "#ff7edb"
     focus: code legibility and dependency reduction
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: specialist
     preferred_modes:
       - polish
@@ -168,7 +168,7 @@ swarm:
     color: "#fede5d"
     focus: modularity and long-term evolution
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: provisional
     preferred_modes:
       - mvp
@@ -180,7 +180,7 @@ swarm:
     color: "#ff6e96"
     focus: resilience and stable delivery
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: specialist
     preferred_modes:
       - mvp
@@ -192,7 +192,7 @@ swarm:
     color: "#ff9e64"
     focus: non-linear solutions and technical leverage
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: emerging
     preferred_modes:
       - mvp
@@ -204,7 +204,7 @@ swarm:
     color: "#7edbff"
     focus: human-centered UX and API ergonomics
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: emerging
     preferred_modes:
       - polish
@@ -216,19 +216,19 @@ swarm:
     color: "#a9ff7e"
     focus: type-safety and provable correctness
     roster_status: bench
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: demoted
     preferred_modes:
       - mvp
       - polish
-    benchmark_priority: later
-    operator_note: Demoted after repeated hidden correctness misses and weak comparative evidence against Architect, Pragmatist, Maverick, and Empathetic.
+    benchmark_priority: next
+    operator_note: Keep benched by default, but allow targeted retries on boundary-heavy parsing and schema-enforcement tasks where explicit invariants matter more than speed.
   - name: The Operator
     path: .heron/personas/operator.md
     color: "#d6d6d6"
     focus: runtime behavior, failure handling, and observability
     roster_status: starter
-    model_alias: qwen-bot-local
+    model_alias: gemma-bot-local
     benchmark_fit: emerging
     preferred_modes:
       - polish
@@ -240,29 +240,34 @@ swarm:
     color: "#ff5a5a"
     focus: reframing problems and breaking local maxima
     roster_status: bench
-    model_alias: qwen-bot-local
-    benchmark_fit: unknown
+    model_alias: gemma-bot-local
+    benchmark_fit: provisional
     preferred_modes:
+      - polish
       - mvp
-    benchmark_priority: later
+    benchmark_priority: next
+    operator_note: Use as an incumbent-aware polish challenger when a winner looks stuck in a local maximum. Allow selective MVP trials only on stalled design-reframe tasks; avoid strict contract-first negative cases until evidence exists.
   - name: The Mechanist
     path: .heron/personas/mechanist.md
     color: "#5ac8fa"
     focus: explicit state, visible machinery, and deterministic behavior
     roster_status: bench
-    model_alias: qwen-bot-local
-    benchmark_fit: unknown
+    model_alias: gemma-bot-local
+    benchmark_fit: provisional
     preferred_modes:
       - mvp
       - polish
-    benchmark_priority: later
+    benchmark_priority: next
+    operator_note: Trial on state machines, schedulers, retry logic, and parsing pipelines where explicit machinery and deterministic transitions are valuable.
   - name: The Synthesist
     path: .heron/personas/synthesist.md
     color: "#ffd166"
     focus: reconciling competing virtues into coherent solutions
     roster_status: bench
-    model_alias: qwen-bot-local
-    benchmark_fit: unknown
+    model_alias: gemma-bot-local
+    benchmark_fit: provisional
     preferred_modes:
+      - mvp
       - polish
-    benchmark_priority: later
+    benchmark_priority: next
+    operator_note: Trial on integration-heavy tasks that need balanced tradeoffs across UX, architecture, and delivery rather than single-axis optimization.

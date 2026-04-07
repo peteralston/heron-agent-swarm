@@ -15,9 +15,12 @@ const taskPacketsDir = path.join(rootDir, "tasks", "packets");
 const generatedTaskPacketsDir = path.join(taskPacketsDir, "generated");
 const taskTemplatePath = path.join(rootDir, "specs", "templates", "task-packet.json");
 const benchmarkProjectsDir = path.join(rootDir, "benchmarks", "projects");
+const benchmarkPacksDir = path.join(rootDir, "benchmarks", "packs");
 const activeSprintsDir = path.join(rootDir, "sprints", "active");
 const retrospectivesDir = path.join(rootDir, "retrospectives", "memos");
+const honchoMemoryDir = path.join(rootDir, "memory", "honcho");
 const honchoLessonsPath = path.join(rootDir, "memory", "honcho", "lessons_learned_retrospectives.md");
+const personaMemoryDir = path.join(honchoMemoryDir, "personas");
 const piPromptsDir = path.join(rootDir, "..", ".pi", "prompts");
 const piModelsConfigPath = path.join(rootDir, "..", ".pi", "models.json");
 const piSessionsDir = path.join(rootDir, "pi_sessions");
@@ -26,9 +29,13 @@ const piProjectAuthDir = path.join(piRuntimeDir, "project-auth");
 const candidateRuntimeRoot = path.join(os.tmpdir(), "heron-candidates");
 const stateDir = path.join(rootDir, "state");
 const projectSessionsDir = path.join(stateDir, "projects");
+const projectQaDir = path.join(rootDir, "qa", "projects");
+const modelRuntimeStatePath = path.join(stateDir, "model-runtime.json");
 const activeSprintPointerPath = path.join(stateDir, "active-sprint.txt");
 const heronConfigPath = path.join(rootDir, "heron-config.yaml");
 const modelsConfigPath = path.join(rootDir, "models.yaml");
+const modelManagerStatusUrl = process.env.HERON_MODEL_MANAGER_STATUS_URL || "http://127.0.0.1:8011/status";
+const modelManagerRecipesUrl = process.env.HERON_MODEL_MANAGER_RECIPES_URL || "http://127.0.0.1:8011/recipes";
 const personaBehaviorCatalogPath = path.join(rootDir, "benchmarks", "persona_behavior_catalog.json");
 const rosterToolPath = path.join(rootDir, "tools", "roster.js");
 const sageServerPrefixPath = path.join(rootDir, "..", "playwright_mcp_server");
@@ -76,6 +83,9 @@ Usage:
   node .heron/tools/heron.js auth-use-api-key
   node .heron/tools/heron.js manager-runtime
   node .heron/tools/heron.js knowledge-status
+  node .heron/tools/heron.js knowledge-probe
+  node .heron/tools/heron.js knowledge-list-tools
+  node .heron/tools/heron.js knowledge-explore "<query>"
   node .heron/tools/heron.js set-knowledge-default <alias>
   node .heron/tools/heron.js set-role-knowledge <manager|sage|critic|swarm> <alias>
   node .heron/tools/heron.js shell-snippet
@@ -92,7 +102,9 @@ Usage:
   node .heron/tools/heron.js attach-task-packet <slug|path> [sprint-slug]
   node .heron/tools/heron.js bootstrap-benchmark-project <slug|path>
   node .heron/tools/heron.js show-benchmark-project <slug|path>
+  node .heron/tools/heron.js reset-benchmark-project <slug|path>
   node .heron/tools/heron.js run-benchmark-project <slug|path>
+  node .heron/tools/heron.js run-project-qa <slug|path>
   node .heron/tools/heron.js new-brief <slug>
   node .heron/tools/heron.js new-contract <slug>
   node .heron/tools/heron.js emit-contract [sprint-slug]
@@ -628,6 +640,249 @@ function getModelByAlias(alias) {
   return model;
 }
 
+function readModelRuntimeState() {
+  return readJsonFile(modelRuntimeStatePath, {
+    source: "fallback",
+    syncedAt: "",
+    validSwarm: false,
+    pauseReason: "",
+    roles: {},
+    recipes: [],
+    activeRuntimes: [],
+  });
+}
+
+function runtimeRoleOverride(role) {
+  const state = readModelRuntimeState();
+  return state?.roles?.[role] || "";
+}
+
+async function fetchJsonWithTimeout(url, timeoutMs = 1200) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} for ${url}`);
+  }
+  return response.json();
+}
+
+async function probeModelEndpoint(url, timeoutMs = 1200) {
+  try {
+    const payload = await fetchJsonWithTimeout(url, timeoutMs);
+    const models = Array.isArray(payload?.data)
+      ? payload.data
+      : Array.isArray(payload?.models)
+        ? payload.models
+        : [];
+    const first = models[0];
+    const modelId = first?.id || first?.model || first?.name || "";
+    return {
+      ready: Boolean(modelId),
+      modelId,
+    };
+  } catch (_error) {
+    return {
+      ready: false,
+      modelId: "",
+    };
+  }
+}
+
+function runtimeAliasForRecipe(recipeId, roleTag) {
+  const mapping = {
+    "qwen3.5-27b-fp8.yaml": {
+      swarm: "qwen-bot-local",
+      sage: "qwen-judge-local",
+    },
+    "qwen3.5-35b-a3b-fp8.yaml": {
+      sage: "qwen-35b-judge-local",
+    },
+    "gemma-4-31b-it.yaml": {
+      swarm: "gemma-bot-local",
+    },
+    "gemma-4-26b-a4b-it.yaml": {
+      swarm: "gemma-bot-local",
+      sage: "gemma-judge-local",
+    },
+    "nemotron-3-super-nvfp4.yaml": {
+      sage: "nemotron-judge-local",
+      heron: "nemotron-manager-local",
+    },
+  };
+  return mapping[recipeId]?.[roleTag] || "";
+}
+
+function inferredExternalRecipesFromStatus(statusPayload, existingRecipes = []) {
+  const existingById = new Map(existingRecipes.map((entry) => [entry.id, entry]));
+  const activeByPort = new Map(
+    (Array.isArray(statusPayload?.active_runtimes) ? statusPayload.active_runtimes : []).map((entry) => [Number(entry.port), entry])
+  );
+  const inferred = [];
+  const candidates = [
+    {
+      id: "qwen3.5-27b-fp8.yaml",
+      name: "Qwen3.5-27B-FP8",
+      model: "Qwen/Qwen3.5-27B-FP8",
+      port: 8888,
+      defaultTags: ["swarm"],
+    },
+    {
+      id: "gemma-4-26b-a4b-it.yaml",
+      name: "Gemma-4-26B-A4B-it-NVFP4",
+      model: "gemma-4-26B-A4B-it-Q4_K_M.gguf",
+      port: 8008,
+      defaultTags: ["sage", "swarm"],
+    },
+    {
+      id: "nemotron-3-super-nvfp4.yaml",
+      name: "Nemotron-3-Super-NVFP4-Marlin-Optimized",
+      model: "nvidia/NVIDIA-Nemotron-3-Super-120B-A12B-NVFP4",
+      port: 8000,
+      defaultTags: ["sage", "heron"],
+    },
+  ];
+  for (const candidate of candidates) {
+    const existing = existingById.get(candidate.id);
+    if (existing?.is_ready) {
+      continue;
+    }
+    const runtime = activeByPort.get(candidate.port);
+    if (!runtime) {
+      continue;
+    }
+    inferred.push({
+      id: candidate.id,
+      name: candidate.name,
+      model: candidate.model,
+      tags: candidate.defaultTags,
+      is_local: true,
+      is_running: Boolean(runtime.ready) || true,
+      is_ready: Boolean(runtime.ready),
+      container_name: `external_${candidate.port}`,
+    });
+  }
+  return inferred;
+}
+
+function chooseTaggedRecipe(recipes, tag) {
+  return recipes.find((entry) =>
+    entry?.is_ready
+    && Array.isArray(entry.tags)
+    && entry.tags.map((value) => String(value).toLowerCase()).includes(tag)
+  ) || null;
+}
+
+async function syncModelRuntimeState() {
+  let statusPayload = {};
+  let recipesPayload = [];
+  try {
+    [statusPayload, recipesPayload] = await Promise.all([
+      fetchJsonWithTimeout(modelManagerStatusUrl),
+      fetchJsonWithTimeout(modelManagerRecipesUrl),
+    ]);
+  } catch (error) {
+    const fallbackState = {
+      source: "model-manager",
+      syncedAt: new Date().toISOString(),
+      validSwarm: false,
+      pauseReason: "Invalid model state for Swarm",
+      roles: {
+        manager: "openai-swarm-lite",
+        sage: "openai-swarm-lite",
+        critic: "openai-critic-lite",
+        "swarm-default": "",
+      },
+      recipes: [],
+      activeRuntimes: [],
+      error: error instanceof Error ? error.message : String(error),
+    };
+    writeFile(modelRuntimeStatePath, `${JSON.stringify(fallbackState, null, 2)}\n`);
+    return fallbackState;
+  }
+
+  const recipes = [
+    ...(Array.isArray(recipesPayload) ? recipesPayload : []),
+    ...inferredExternalRecipesFromStatus(statusPayload, Array.isArray(recipesPayload) ? recipesPayload : []),
+  ];
+  const llamaGemmaProbe = await probeModelEndpoint("http://localhost:8008/v1/models", 800);
+  if (llamaGemmaProbe.ready) {
+    const existingIndex = recipes.findIndex((entry) => entry?.id === "gemma-4-26b-a4b-it.yaml");
+    const llamaGemmaRecipe = {
+      id: "gemma-4-26b-a4b-it.yaml",
+      name: "Gemma-4-26B-A4B-it-NVFP4",
+      model: llamaGemmaProbe.modelId || "gemma-4-26B-A4B-it-Q4_K_M.gguf",
+      tags: ["sage", "swarm"],
+      is_local: true,
+      is_running: true,
+      is_ready: true,
+      container_name: "external_8008",
+    };
+    if (existingIndex >= 0) {
+      recipes[existingIndex] = {
+        ...recipes[existingIndex],
+        ...llamaGemmaRecipe,
+        tags: Array.from(new Set([...(recipes[existingIndex].tags || []), "sage", "swarm"])),
+      };
+    } else {
+      recipes.push(llamaGemmaRecipe);
+    }
+  }
+  const qwenRecipe = chooseTaggedRecipe(recipes, "swarm");
+  const heronRecipe = chooseTaggedRecipe(recipes, "heron");
+  const sageRecipe = chooseTaggedRecipe(recipes, "sage");
+  const validSwarm = Boolean(qwenRecipe && runtimeAliasForRecipe(qwenRecipe.id, "swarm"));
+  const managerAlias = heronRecipe
+    ? runtimeAliasForRecipe(heronRecipe.id, "heron") || "openai-swarm-lite"
+    : "openai-swarm-lite";
+  const sageAlias = sageRecipe
+    ? runtimeAliasForRecipe(sageRecipe.id, "sage") || "openai-swarm-lite"
+    : "openai-swarm-lite";
+  const state = {
+    source: "model-manager",
+    syncedAt: new Date().toISOString(),
+    validSwarm,
+    pauseReason: validSwarm ? "" : "Invalid model state for Swarm",
+    roles: {
+      manager: managerAlias,
+      sage: sageAlias,
+      critic: "openai-critic-lite",
+      "swarm-default": validSwarm ? runtimeAliasForRecipe(qwenRecipe.id, "swarm") : "",
+    },
+    recipes,
+    activeRuntimes: Array.isArray(statusPayload?.active_runtimes) ? statusPayload.active_runtimes : [],
+  };
+  writeFile(modelRuntimeStatePath, `${JSON.stringify(state, null, 2)}\n`);
+  return state;
+}
+
+function printModelRuntimeState(state) {
+  console.log(`synced_at=${state.syncedAt || "unknown"}`);
+  console.log(`valid_swarm=${state.validSwarm ? "yes" : "no"}`);
+  if (state.pauseReason) {
+    console.log(`pause_reason=${state.pauseReason}`);
+  }
+  for (const role of ["manager", "sage", "critic", "swarm-default"]) {
+    if (state.roles?.[role]) {
+      console.log(`${role}=${state.roles[role]}`);
+    }
+  }
+  const activeRuntimes = Array.isArray(state.activeRuntimes) ? state.activeRuntimes : [];
+  console.log(`active_runtimes=${activeRuntimes.map((entry) => `${entry.name || "runtime"}:${entry.ready ? "ready" : "starting"}`).join(",") || "none"}`);
+}
+
+async function syncModelRuntimeCommand() {
+  const state = await syncModelRuntimeState();
+  printModelRuntimeState(state);
+}
+
+async function monitorModelRuntime(intervalArg) {
+  const intervalMs = Math.max(1000, Number.parseInt(intervalArg || "", 10) || 5000);
+  while (true) {
+    const state = await syncModelRuntimeState();
+    printModelRuntimeState(state);
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
+}
+
 function getRoleHarness(role) {
   const content = readFile(heronConfigPath);
   if (role === "manager") {
@@ -650,6 +905,10 @@ function getRoleHarness(role) {
 }
 
 function getRoleModelAlias(role) {
+  const override = runtimeRoleOverride(role);
+  if (override) {
+    return override;
+  }
   const content = readFile(heronConfigPath);
   if (role === "manager") {
     return content.match(/^manager:[\s\S]*?^\s*model_alias:\s*(.+)$/m)?.[1]?.trim() ?? "";
@@ -1086,6 +1345,387 @@ function readJsonFile(filePath, fallback) {
   }
 }
 
+function personaMemoryPath(personaName) {
+  return path.join(personaMemoryDir, `${slugify(personaName)}.json`);
+}
+
+function seedPersonaPrinciples(personaName) {
+  const personaEntry = findPersonaEntry(personaName);
+  const focus = String(personaEntry?.focus || "").trim();
+  if (!focus) {
+    return [];
+  }
+  return [{
+    key: "core-focus",
+    principle: focus,
+    source: "persona-definition",
+    confidence: personaEntry?.rosterStatus === "starter" ? "high" : "medium",
+    updatedAt: new Date().toISOString(),
+  }];
+}
+
+function readPersonaMemoryDocument(personaName) {
+  const seededPrinciples = seedPersonaPrinciples(personaName);
+  const fallback = {
+    version: "0.2",
+    persona: personaName,
+    updatedAt: "",
+    observations: [],
+    principles: seededPrinciples,
+  };
+  const current = readJsonFile(personaMemoryPath(personaName), fallback);
+  return {
+    version: current?.version || "0.2",
+    persona: current?.persona || personaName,
+    updatedAt: current?.updatedAt || "",
+    observations: Array.isArray(current?.observations) ? current.observations : [],
+    principles: Array.isArray(current?.principles) && current.principles.length > 0
+      ? current.principles
+      : seededPrinciples,
+  };
+}
+
+function writePersonaMemoryDocument(personaName, document) {
+  writeFile(
+    personaMemoryPath(personaName),
+    `${JSON.stringify({
+      version: "0.2",
+      persona: personaName,
+      updatedAt: new Date().toISOString(),
+      observations: Array.isArray(document?.observations) ? document.observations : [],
+      principles: sanitizePersonaPrinciples(Array.isArray(document?.principles) ? document.principles : seedPersonaPrinciples(personaName)),
+    }, null, 2)}\n`
+  );
+}
+
+function compactMemorySummary(summary) {
+  return String(summary || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 320);
+}
+
+function extractRepairTarget(summary) {
+  const match = String(summary || "").match(/repair target:\s*(.+)$/i);
+  return match ? match[1].trim() : "";
+}
+
+function memoryOutcomeRank(outcome) {
+  switch (String(outcome || "")) {
+    case "pass":
+      return 5;
+    case "hidden_fail":
+      return 4;
+    case "visible_fail":
+      return 3;
+    case "error":
+      return 2;
+    case "timeout":
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+function memoryWeightedScoreValue(value) {
+  const parsed = Number.parseFloat(String(value || ""));
+  return Number.isFinite(parsed) ? parsed : -1;
+}
+
+function shouldReplacePersonaObservation(existingItem, nextItem) {
+  if (!existingItem) return true;
+  const existingRank = memoryOutcomeRank(existingItem.outcome);
+  const nextRank = memoryOutcomeRank(nextItem.outcome);
+  if (nextRank !== existingRank) {
+    return nextRank > existingRank;
+  }
+  const existingWeighted = memoryWeightedScoreValue(existingItem.sageWeightedTotal);
+  const nextWeighted = memoryWeightedScoreValue(nextItem.sageWeightedTotal);
+  if (nextWeighted !== existingWeighted) {
+    return nextWeighted > existingWeighted;
+  }
+  const existingDuration = Number(existingItem.durationMs || 0);
+  const nextDuration = Number(nextItem.durationMs || 0);
+  if (existingDuration !== nextDuration) {
+    return nextDuration < existingDuration;
+  }
+  return true;
+}
+
+function mergeObservationByKey(items, keyName, nextItem) {
+  const list = Array.isArray(items) ? [...items] : [];
+  const index = list.findIndex((item) => item && item[keyName] === nextItem[keyName]);
+  if (index >= 0) {
+    if (shouldReplacePersonaObservation(list[index], nextItem)) {
+      list[index] = nextItem;
+    }
+  } else {
+    list.push(nextItem);
+  }
+  return list;
+}
+
+function mergePrincipleByKey(items, nextItem) {
+  const list = Array.isArray(items) ? [...items] : [];
+  const index = list.findIndex((item) => item && (
+    item.key === nextItem.key
+    || (
+      item.source === nextItem.source
+      && item.evidenceCaseId
+      && nextItem.evidenceCaseId
+      && item.evidenceCaseId === nextItem.evidenceCaseId
+    )
+  ));
+  if (index >= 0) {
+    list[index] = {
+      ...list[index],
+      ...nextItem,
+      updatedAt: nextItem.updatedAt || new Date().toISOString(),
+    };
+  } else {
+    list.push(nextItem);
+  }
+  const core = list.filter((item) => item?.source === "persona-definition");
+  const learned = list
+    .filter((item) => item?.source !== "persona-definition")
+    .sort((left, right) => String(right?.updatedAt || "").localeCompare(String(left?.updatedAt || "")))
+    .filter((item, index, all) => {
+      if (!item?.evidenceCaseId) {
+        return true;
+      }
+      return all.findIndex((candidate) => candidate?.source === item.source && candidate?.evidenceCaseId === item.evidenceCaseId) === index;
+    })
+    .slice(0, 5);
+  return [...core, ...learned];
+}
+
+function normalizePrincipleClause(text) {
+  return String(text || "")
+    .replace(/`[^`]+`/g, "")
+    .replace(/\.heron\/[^\s]+/g, "")
+    .replace(/\{[^}]+\}/g, "the documented shape")
+    .replace(/\[[^\]]+\]/g, "")
+    .replace(/^a good winner should\s+/i, "")
+    .replace(/^this task (rewards|tests|checks|lets)\s+/i, "")
+    .replace(/^this is\s+/i, "")
+    .replace(/^implement\s+/i, "")
+    .replace(/^build\s+/i, "")
+    .replace(/^use\s+/i, "")
+    .replace(/^deliver\s+/i, "")
+    .replace(/^produce\s+/i, "")
+    .replace(/^make\s+/i, "")
+    .replace(/^stay\s+/i, "")
+    .replace(/^keep\s+/i, "")
+    .replace(/\bthe documented shape\b\s+\bthe documented shape\b/gi, "the documented shape")
+    .replace(/\bshape\b\s+\bshape\b/gi, "shape")
+    .replace(/\s+/g, " ")
+    .replace(/^[A-Z][^:]*:\s*/, "")
+    .trim()
+    .replace(/\.$/, "")
+    .slice(0, 110);
+}
+
+function lowerFirst(value) {
+  return value ? value.charAt(0).toLowerCase() + value.slice(1) : value;
+}
+
+function distilledPrincipleFromObservation(personaName, observation) {
+  const personaEntry = findPersonaEntry(personaName);
+  const focus = normalizePrincipleClause(personaEntry?.focus || "");
+  if (!focus) {
+    return null;
+  }
+  let clause = "";
+  let kind = "";
+  if (observation.outcome === "pass" && Number(observation.sageWeightedTotal || 0) >= 95) {
+    clause = normalizePrincipleClause(observation.why || observation.expectedMove || observation.summary);
+    kind = "pass";
+  } else if ((observation.outcome === "hidden_fail" || observation.outcome === "visible_fail") && observation.repairTarget) {
+    clause = normalizePrincipleClause(observation.repairTarget);
+    kind = "repair";
+  } else if (observation.outcome === "timeout" || observation.outcome === "error") {
+    clause = "keep the path direct and verification-friendly under time pressure";
+    kind = "reliability";
+  }
+  if (!clause) {
+    return null;
+  }
+  const principle = kind === "repair"
+    ? `${focus}: guard against ${lowerFirst(clause)}.`
+    : /^be\s+/i.test(clause)
+      ? `${focus}: ${lowerFirst(clause)}.`
+      : `${focus}: prefer ${lowerFirst(clause)}.`;
+  const normalizedPrinciple = principle.replace(/: prefer be /i, ": be ");
+  return {
+    key: slugify(`${kind}-${observation.caseId}`),
+    principle: normalizedPrinciple.slice(0, 220),
+    source: "sage-distilled",
+    confidence: observation.outcome === "pass" ? "high" : "medium",
+    evidenceCaseId: observation.caseId,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function relevantPersonaPrinciples(personaName, limit = 3) {
+  const memory = readPersonaMemoryDocument(personaName);
+  return (Array.isArray(memory.principles) ? memory.principles : [])
+    .filter((item) => item && item.principle)
+    .sort((left, right) => {
+      const leftDef = left.source === "persona-definition" ? 1 : 0;
+      const rightDef = right.source === "persona-definition" ? 1 : 0;
+      if (leftDef !== rightDef) {
+        return rightDef - leftDef;
+      }
+      return String(right.updatedAt || "").localeCompare(String(left.updatedAt || ""));
+    })
+    .slice(0, limit);
+}
+
+function formatPersonaPrincipleBullets(principles) {
+  return principles.map((item) => {
+    const suffix = item.source === "persona-definition"
+      ? "core"
+      : item.confidence
+        ? item.confidence
+        : "learned";
+    return `- ${item.principle} (${suffix})`;
+  });
+}
+
+function sanitizePersonaPrinciples(principles) {
+  const core = [];
+  const learned = [];
+  for (const item of Array.isArray(principles) ? principles : []) {
+    if (!item?.principle) {
+      continue;
+    }
+    if (item.source === "persona-definition") {
+      if (!core.find((entry) => entry.key === item.key)) {
+        core.push(item);
+      }
+      continue;
+    }
+    const duplicateIndex = learned.findIndex((entry) =>
+      (entry.evidenceCaseId && item.evidenceCaseId && entry.evidenceCaseId === item.evidenceCaseId)
+      || entry.principle === item.principle
+    );
+    if (duplicateIndex >= 0) {
+      if (String(item.updatedAt || "").localeCompare(String(learned[duplicateIndex].updatedAt || "")) > 0) {
+        learned[duplicateIndex] = item;
+      }
+    } else {
+      learned.push(item);
+    }
+  }
+  learned.sort((left, right) => String(right.updatedAt || "").localeCompare(String(left.updatedAt || "")));
+  return [...core, ...learned.slice(0, 5)];
+}
+
+function taskReferenceForPacket(taskPacket, sprintSlug) {
+  return String(
+    taskPacket?.task
+    || taskPacket?.task_path
+    || taskPacket?.source_task
+    || taskPacket?.target_file
+    || taskPacket?.id
+    || sprintSlug
+  ).trim();
+}
+
+function normalizeSwarmMemoryOutcome(candidateOrFailure) {
+  const reviewStatus = String(candidateOrFailure?.review?.status || candidateOrFailure?.sageStatus || "").trim();
+  const summary = [
+    candidateOrFailure?.review?.summary,
+    candidateOrFailure?.summary,
+    candidateOrFailure?.message,
+  ].filter(Boolean).join(" | ");
+  if (reviewStatus === "pass") return "pass";
+  if (/timed out|never created a session file|stalled without completing/i.test(summary)) return "timeout";
+  if (reviewStatus === "error" || /connection error|environment error|syntax error/i.test(summary)) return "error";
+  if (reviewStatus === "fail" && /todo still present|verification|test\.cjs|contract/i.test(summary)) return "visible_fail";
+  if (reviewStatus === "fail") return "hidden_fail";
+  return "unknown";
+}
+
+function writeSwarmPersonaMemory(taskPacket, sprintSlug, sessionMode, phaseLogs, sourceReportPath = "") {
+  const taskRef = taskReferenceForPacket(taskPacket, sprintSlug);
+  const targetFile = String(taskPacket?.target_file || "").trim();
+  const expectedMove = String(taskPacket?.expected_move || taskPacket?.goal || "").trim();
+  const why = String(taskPacket?.why || taskPacket?.notes || taskPacket?.goal || "").trim();
+  const taskHints = Array.isArray(taskPacket?.task_hints) ? taskPacket.task_hints.slice(0, 4) : [];
+  const avoidPatterns = Array.isArray(taskPacket?.avoid_patterns) ? taskPacket.avoid_patterns.slice(0, 4) : [];
+  const sourceReport = sourceReportPath ? path.relative(rootDir, sourceReportPath) : "";
+
+  for (const phaseLog of Array.isArray(phaseLogs) ? phaseLogs : []) {
+    for (const candidate of Array.isArray(phaseLog.successes) ? phaseLog.successes : []) {
+      const personaName = String(candidate?.personaName || "").trim();
+      if (!personaName) {
+        continue;
+      }
+      const filePath = personaMemoryPath(personaName);
+      const current = readPersonaMemoryDocument(personaName);
+      const nextObservation = {
+        caseId: sprintSlug,
+        section: phaseLog.phaseName || sessionMode,
+        task: taskRef,
+        targetFile,
+        outcome: normalizeSwarmMemoryOutcome(candidate),
+        verificationPassed: candidate?.review?.status === "pass",
+        sageStatus: candidate?.review?.status || "unknown",
+        sageWeightedTotal: candidate?.review?.weightedTotal || "",
+        durationMs: Number(candidate?.durationMs || 0),
+        repairTarget: extractRepairTarget(candidate?.review?.summary || candidate?.summary || ""),
+        summary: compactMemorySummary(candidate?.review?.summary || candidate?.summary || ""),
+        expectedMove,
+        why,
+        taskHints,
+        avoidPatterns,
+        sourceReport,
+        updatedAt: new Date().toISOString(),
+      };
+      const observations = mergeObservationByKey(Array.isArray(current.observations) ? current.observations : [], "caseId", nextObservation);
+      const nextPrinciple = distilledPrincipleFromObservation(personaName, nextObservation);
+      const principles = nextPrinciple
+        ? mergePrincipleByKey(current.principles, nextPrinciple)
+        : current.principles;
+      writePersonaMemoryDocument(personaName, { observations, principles });
+    }
+
+    for (const failure of Array.isArray(phaseLog.failures) ? phaseLog.failures : []) {
+      const personaName = String(failure?.personaName || "").trim();
+      if (!personaName) {
+        continue;
+      }
+      const current = readPersonaMemoryDocument(personaName);
+      const nextObservation = {
+        caseId: sprintSlug,
+        section: phaseLog.phaseName || sessionMode,
+        task: taskRef,
+        targetFile,
+        outcome: normalizeSwarmMemoryOutcome(failure),
+        verificationPassed: false,
+        sageStatus: "error",
+        sageWeightedTotal: "0",
+        durationMs: 0,
+        repairTarget: extractRepairTarget(failure?.message || ""),
+        summary: compactMemorySummary(failure?.message || ""),
+        expectedMove,
+        why,
+        taskHints,
+        avoidPatterns,
+        sourceReport,
+        updatedAt: new Date().toISOString(),
+      };
+      const observations = mergeObservationByKey(Array.isArray(current.observations) ? current.observations : [], "caseId", nextObservation);
+      const nextPrinciple = distilledPrincipleFromObservation(personaName, nextObservation);
+      const principles = nextPrinciple
+        ? mergePrincipleByKey(current.principles, nextPrinciple)
+        : current.principles;
+      writePersonaMemoryDocument(personaName, { observations, principles });
+    }
+  }
+}
+
 function getPersonaBehaviorCatalog() {
   return readJsonFile(personaBehaviorCatalogPath, { version: "0", personas: [] });
 }
@@ -1110,6 +1750,58 @@ function inferPersonaExecutionMode(sprintContent, sprintSlug, explicitPhaseName 
     return "polish";
   }
   return "mvp";
+}
+
+function compactBenchmarkModeRules(section) {
+  if (section === "polish") {
+    return [
+      "- Preserve a passing incumbent by default.",
+      "- Make the smallest change that captures the persona's strength.",
+      "- Do not broaden accepted behavior unless the task explicitly requires it.",
+      "- A strong polish move is narrow, justified, and low-churn.",
+    ];
+  }
+  return [
+    "- Produce the strongest first working solution in the persona's style.",
+    "- Use the persona's strengths only where they help first-pass quality.",
+    "- Keep the implementation direct and verifiable.",
+  ];
+}
+
+function benchmarkPackPathForPersona(personaName) {
+  const slug = slugify(String(personaName || "").replace(/^the[-\s]+/i, ""));
+  return slug ? path.join(benchmarkPacksDir, `${slug}_core.json`) : "";
+}
+
+function taskStemFromPath(targetFile = "") {
+  const normalized = String(targetFile || "").replace(/\\/g, "/");
+  const parts = normalized.split("/").filter(Boolean);
+  if (parts.length >= 2) {
+    return parts[parts.length - 2];
+  }
+  return path.basename(normalized, path.extname(normalized));
+}
+
+function benchmarkPackEntryForTask(personaName, mode, targetFile) {
+  const packPath = benchmarkPackPathForPersona(personaName);
+  if (!packPath || !fs.existsSync(packPath)) {
+    return null;
+  }
+  const pack = readJsonFile(packPath, {});
+  const entries = Array.isArray(pack?.[mode]) ? pack[mode] : [];
+  const taskStem = taskStemFromPath(targetFile);
+  return entries.find((entry) => taskStemFromPath(entry?.target_file || entry?.task || "") === taskStem) || null;
+}
+
+function promptRoundBudgetLabel(taskPacket) {
+  const complexity = String(taskPacket?.complexity || "").toLowerCase();
+  if (complexity === "high") {
+    return "5m";
+  }
+  if (complexity === "medium") {
+    return "5m";
+  }
+  return "3m";
 }
 
 function benchmarkExamplesForMode(profile, mode) {
@@ -1278,6 +1970,14 @@ function ensurePiProviderOverride(modelAlias) {
     modelsJson.providers = {};
   }
 
+  const maxContextTokens = Number.parseInt(String(model.capabilities?.maxContextTokens || ""), 10);
+  const recommendedContextTokens = Number.parseInt(String(model.capabilities?.recommendedContextTokens || ""), 10);
+  const safeMaxTokens = Number.isFinite(recommendedContextTokens) && recommendedContextTokens > 0
+    ? Math.max(512, Math.min(2048, Math.floor(recommendedContextTokens / 4)))
+    : Number.isFinite(maxContextTokens) && maxContextTokens > 0
+      ? Math.max(512, Math.min(2048, Math.floor(maxContextTokens / 6)))
+      : 2048;
+
   const providerConfig = {
     baseUrl: model.location,
     api: "openai-completions",
@@ -1293,6 +1993,8 @@ function ensurePiProviderOverride(modelAlias) {
       {
         id: model.model,
         name: `${model.alias} (${model.model})`,
+        contextWindow: Number.isFinite(maxContextTokens) && maxContextTokens > 0 ? maxContextTokens : 16384,
+        maxTokens: safeMaxTokens,
       },
     ],
   };
@@ -1306,6 +2008,16 @@ function ensurePiProviderOverride(modelAlias) {
     providerMode: "project-models-json",
     modelsJsonPath: piModelsConfigPath,
   };
+}
+
+function refreshWorkspacePiModels(workspaceDir) {
+  const rootModels = fs.existsSync(piModelsConfigPath)
+    ? readFile(piModelsConfigPath)
+    : JSON.stringify({ providers: {} }, null, 2);
+  const workspacePiModels = path.join(workspaceDir, ".pi", "models.json");
+  const workspaceProjectAuthModels = path.join(workspaceDir, ".heron", "runtime", "pi", "project-auth", "models.json");
+  writeFile(workspacePiModels, rootModels.endsWith("\n") ? rootModels : `${rootModels}\n`);
+  writeFile(workspaceProjectAuthModels, rootModels.endsWith("\n") ? rootModels : `${rootModels}\n`);
 }
 
 function resolveManagerRuntime(modelAlias) {
@@ -1463,7 +2175,7 @@ async function runPiCliPrompt({
       "--mode",
       "text",
       "--session-dir",
-      path.relative(cwd, sessionDir),
+      sessionDir,
       "--provider",
       piCliProviderForRuntime(runtime),
       "--model",
@@ -1489,11 +2201,14 @@ async function runPiCliPrompt({
   let stderr = "";
   let exitCode = null;
   let spawnError = null;
+  let progressFailure = "";
   child.stdout.on("data", (chunk) => {
     stdout += chunk.toString();
+    lastProgressAt = Date.now();
   });
   child.stderr.on("data", (chunk) => {
     stderr += chunk.toString();
+    lastProgressAt = Date.now();
   });
   child.on("error", (error) => {
     spawnError = error;
@@ -1504,6 +2219,14 @@ async function runPiCliPrompt({
 
   let completed = null;
   const startedAt = Date.now();
+  let lastProgressAt = startedAt;
+  let latestSessionPath = "";
+  let latestSessionMtime = 0;
+  let sawMatchingSession = false;
+  let sawAnyNewSession = false;
+  const salvageIdleMs = 15000;
+  const noSessionIdleMs = 30000;
+  const noProgressIdleMs = 45000;
   while (Date.now() - startedAt < 180000) {
     if (isClaw) {
       if (exitCode === 0) {
@@ -1533,17 +2256,65 @@ async function runPiCliPrompt({
       }
     } else {
       const current = newestSessionFile(sessionDir);
+      if (current && current !== beforeSession && fs.existsSync(current)) {
+        sawAnyNewSession = true;
+        const mtimeMs = fs.statSync(current).mtimeMs;
+        if (current !== latestSessionPath || mtimeMs > latestSessionMtime) {
+          latestSessionPath = current;
+          latestSessionMtime = mtimeMs;
+          lastProgressAt = Date.now();
+        }
+      }
       if (
         current
         && current !== beforeSession
         && sessionPromptFingerprint(current) === targetPromptFingerprint
       ) {
+        sawMatchingSession = true;
         const state = sessionCompletionState(current);
         if (state.complete) {
           completed = { sessionPath: current, ...state };
           break;
         }
+        if (state.canSalvage) {
+          const mtimeMs = fs.statSync(current).mtimeMs;
+          if (Date.now() - mtimeMs >= salvageIdleMs) {
+            completed = {
+              sessionPath: current,
+              ...state,
+              complete: true,
+              success: true,
+              stopReason: "stalled_tool_result",
+            };
+            break;
+          }
+        }
       }
+    }
+    if (!completed && exitCode === 0 && latestSessionPath) {
+      const state = sessionCompletionState(latestSessionPath);
+      if (state.complete || state.canSalvage) {
+        completed = {
+          sessionPath: latestSessionPath,
+          ...state,
+          complete: true,
+          success: state.success || state.canSalvage,
+          stopReason: state.stopReason || (state.canSalvage ? "stalled_tool_result" : "session_created_exit"),
+        };
+        break;
+      }
+      progressFailure = `pi CLI exited before completing session output in ${sessionDir}`;
+      break;
+    }
+    if (!completed && exitCode === 0 && !sawMatchingSession) {
+      progressFailure = `pi CLI exited without creating a matching session in ${sessionDir}`;
+      break;
+    }
+    if (!completed && Date.now() - lastProgressAt >= (latestSessionPath ? noProgressIdleMs : noSessionIdleMs)) {
+      progressFailure = latestSessionPath
+        ? `pi CLI stalled without completing session output in ${sessionDir}`
+        : `pi CLI never created a session file in ${sessionDir}`;
+      break;
     }
     if (exitCode !== null && exitCode !== 0) {
       break;
@@ -1556,6 +2327,11 @@ async function runPiCliPrompt({
 
   if (child.exitCode === null && child.pid) {
     child.kill(completed ? "SIGKILL" : "SIGTERM");
+    await new Promise((resolve) => setTimeout(resolve, completed ? 50 : 500));
+    if (child.exitCode === null) {
+      child.kill("SIGKILL");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   }
   child.stdout.destroy();
   child.stderr.destroy();
@@ -1567,6 +2343,9 @@ async function runPiCliPrompt({
     }
     if (exitCode !== null && exitCode !== 0) {
       throw new Error(`pi CLI run failed before creating a completed session\nstdout:\n${stdout}\nstderr:\n${stderr}`);
+    }
+    if (progressFailure) {
+      throw new Error(`${progressFailure}\nstdout:\n${stdout}\nstderr:\n${stderr}`);
     }
     throw new Error(`Timed out waiting for a completed pi session in ${sessionDir}\nstdout:\n${stdout}\nstderr:\n${stderr}`);
   }
@@ -1916,7 +2695,7 @@ function roleModels() {
   console.log(`critic\t${critic}`);
   console.log(`swarm-default\t${swarmDefault}`);
   for (const entry of parseSwarmEntries(content)) {
-    console.log(`agent:${entry.name}\t${entry.modelAlias ?? swarmDefault}`);
+    console.log(`agent:${entry.name}\t${getRoleModelAlias(`agent:${entry.name}`) || swarmDefault}`);
   }
 }
 
@@ -2276,7 +3055,7 @@ function listKnowledgeProviders(content) {
     if (trimmed.startsWith("type: ")) current.type = trimmed.slice(6);
     if (trimmed.startsWith("enabled: ")) current.enabled = trimmed.slice(9);
     if (trimmed.startsWith("endpoint: ")) current.endpoint = trimmed.slice(10);
-    if (trimmed.startsWith("auth_env_var: ")) current.authEnvVar = trimmed.slice(13);
+    if (trimmed.startsWith("auth_env_var: ")) current.authEnvVar = trimmed.slice(14);
     if (trimmed.startsWith("connection_env_var: ")) current.connectionEnvVar = trimmed.slice(20);
     if (trimmed.startsWith("config_path: ")) current.configPath = trimmed.slice(13);
     if (trimmed.startsWith("notes: ")) current.notes = trimmed.slice(7);
@@ -2312,6 +3091,7 @@ function replaceKnowledgeRoleValue(content, role, value) {
 
 function knowledgeStatus() {
   const content = readFile(heronConfigPath);
+  const localEnv = readLocalKeyValueFile(path.join(rootDir, "mcp", "paperlantern.env"));
   const defaultProvider = getKnowledgeValue("knowledge", "default_provider") || "unset";
   console.log(`default_provider\t${defaultProvider}`);
   console.log(`manager\t${getKnowledgeValue("knowledge_role_access", "manager") || defaultProvider}`);
@@ -2320,12 +3100,234 @@ function knowledgeStatus() {
   console.log(`swarm\t${getKnowledgeValue("knowledge_role_access", "swarm") || defaultProvider}`);
   for (const provider of listKnowledgeProviders(content)) {
     const authStatusText = provider.authEnvVar
-      ? `${provider.authEnvVar}:${process.env[provider.authEnvVar] ? "present" : "missing"}`
+      ? `${provider.authEnvVar}:${process.env[provider.authEnvVar] || localEnv[provider.authEnvVar] ? "present" : "missing"}`
       : provider.connectionEnvVar
         ? `${provider.connectionEnvVar}:${process.env[provider.connectionEnvVar] ? "present" : "missing"}`
         : "n/a";
     console.log(`provider:${provider.alias}\ttype=${provider.type ?? "unknown"}\tenabled=${provider.enabled ?? "unknown"}\tauth=${authStatusText}`);
   }
+}
+
+function readLocalKeyValueFile(filePath) {
+  if (!filePath || !fs.existsSync(filePath)) {
+    return {};
+  }
+  const values = {};
+  for (const rawLine of readFile(filePath).split("\n")) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) {
+      continue;
+    }
+    const separator = line.indexOf("=");
+    if (separator <= 0) {
+      continue;
+    }
+    const key = line.slice(0, separator).trim();
+    const value = line.slice(separator + 1).trim();
+    values[key] = value;
+  }
+  return values;
+}
+
+function defaultKnowledgeProvider() {
+  const content = readFile(heronConfigPath);
+  const providers = listKnowledgeProviders(content);
+  return providers.find((provider) => provider.alias === (getKnowledgeValue("knowledge", "default_provider") || "")) || providers[0] || null;
+}
+
+function paperLanternApiKey() {
+  const localEnv = readLocalKeyValueFile(path.join(rootDir, "mcp", "paperlantern.env"));
+  return process.env.PAPERLANTERN_API_KEY || localEnv.PAPERLANTERN_API_KEY || "";
+}
+
+function parseMcpResponseBody(response, body) {
+  const contentType = response.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    try {
+      return JSON.parse(body);
+    } catch {
+      return null;
+    }
+  }
+  if (contentType.includes("text/event-stream")) {
+    const dataLines = body
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trim())
+      .filter((line) => line && line !== "[DONE]");
+    for (let index = dataLines.length - 1; index >= 0; index -= 1) {
+      try {
+        return JSON.parse(dataLines[index]);
+      } catch {
+        continue;
+      }
+    }
+  }
+  return null;
+}
+
+function unwrapPaperLanternText(text) {
+  const raw = String(text || "").trim();
+  if (!raw) {
+    return "";
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.markdown === "string" && parsed.markdown.trim()) {
+      return parsed.markdown.trim();
+    }
+    if (typeof parsed?.result === "string" && parsed.result.trim()) {
+      return parsed.result.trim();
+    }
+  } catch {
+    // keep raw text when the provider already returns plain text
+  }
+  return raw;
+}
+
+function paperLanternEndpoint(provider, apiKey) {
+  const endpointBase = provider?.endpoint || "https://mcp.paperlantern.ai/chat/mcp";
+  const probeUrl = new URL(endpointBase);
+  probeUrl.searchParams.set("key", apiKey);
+  return probeUrl;
+}
+
+async function paperLanternRpc(method, params = {}, timeoutMs = 12000) {
+  const defaultProvider = defaultKnowledgeProvider();
+  if (!defaultProvider) {
+    throw new Error("No knowledge provider configured");
+  }
+  if (defaultProvider.alias !== "paperlantern-code") {
+    throw new Error(`Default knowledge provider is ${defaultProvider.alias}, not paperlantern-code`);
+  }
+  const apiKey = paperLanternApiKey();
+  if (!apiKey) {
+    throw new Error("missing PAPERLANTERN_API_KEY");
+  }
+  const probeUrl = paperLanternEndpoint(defaultProvider, apiKey);
+  const payload = { jsonrpc: "2.0", id: 1, method, params };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const response = await fetch(probeUrl, {
+    method: "POST",
+    redirect: "follow",
+    headers: {
+      Accept: "application/json, text/event-stream",
+      "Content-Type": "application/json",
+    },
+    signal: controller.signal,
+    body: JSON.stringify(payload),
+  });
+  clearTimeout(timeout);
+  const body = await response.text();
+  const parsed = parseMcpResponseBody(response, body);
+  return {
+    response,
+    body,
+    parsed,
+    provider: defaultProvider,
+    url: probeUrl.toString(),
+  };
+}
+
+async function knowledgeProbe() {
+  let rpc;
+  try {
+    rpc = await paperLanternRpc("initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "heron-probe", version: "0.1.0" },
+    });
+  } catch (error) {
+    console.log("provider=paperlantern-code");
+    console.log("probe=failed");
+    console.log(`reason=${error instanceof Error ? error.message : String(error)}`);
+    return;
+  }
+  console.log("provider=paperlantern-code");
+  console.log(`probe_status=${rpc.response.status}`);
+  console.log(`final_url=${rpc.response.url}`);
+  console.log(`content_type=${rpc.response.headers.get("content-type") || ""}`);
+  console.log(`body_preview=${truncateInline(rpc.body.replace(/\s+/g, " "), 180)}`);
+}
+
+async function knowledgeListTools() {
+  try {
+    await paperLanternRpc("initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "heron-tools", version: "0.1.0" },
+    });
+    const rpc = await paperLanternRpc("tools/list", {});
+    console.log(`provider=paperlantern-code`);
+    console.log(`status=${rpc.response.status}`);
+    console.log(`final_url=${rpc.response.url}`);
+    console.log(JSON.stringify(rpc.parsed || {}, null, 2));
+  } catch (error) {
+    console.log("provider=paperlantern-code");
+    console.log("tools=failed");
+    console.log(`reason=${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+async function knowledgeExplore(query) {
+  if (!query || !query.trim()) {
+    throw new Error("knowledge-explore requires a query");
+  }
+  try {
+    await paperLanternRpc("initialize", {
+      protocolVersion: "2025-03-26",
+      capabilities: {},
+      clientInfo: { name: "heron-explore", version: "0.1.0" },
+    });
+    const rpc = await paperLanternRpc("tools/call", {
+      name: "explore_approaches",
+      arguments: {
+        query: query.trim(),
+        constraints: "Prefer practical implementation guidance for coding agents and benchmark tasks.",
+      },
+    });
+    console.log(`provider=paperlantern-code`);
+    console.log(`status=${rpc.response.status}`);
+    console.log(`final_url=${rpc.response.url}`);
+    console.log(JSON.stringify(rpc.parsed || {}, null, 2));
+  } catch (error) {
+    console.log("provider=paperlantern-code");
+    console.log("explore=failed");
+    console.log(`reason=${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function knowledgeProviderForRole(role) {
+  return getKnowledgeValue("knowledge_role_access", role) || getKnowledgeValue("knowledge", "default_provider") || "";
+}
+
+async function paperLanternExploreText(query, constraints = "") {
+  if (knowledgeProviderForRole("manager") !== "paperlantern-code" && knowledgeProviderForRole("sage") !== "paperlantern-code") {
+    return "";
+  }
+  const init = await paperLanternRpc("initialize", {
+    protocolVersion: "2025-03-26",
+    capabilities: {},
+    clientInfo: { name: "heron-runtime", version: "0.1.0" },
+  });
+  if (!init.response.ok) {
+    return "";
+  }
+  const rpc = await paperLanternRpc("tools/call", {
+    name: "explore_approaches",
+    arguments: {
+      query: query.trim(),
+      constraints: constraints.trim(),
+    },
+  });
+  const items = rpc.parsed?.result?.content;
+  if (!Array.isArray(items)) {
+    return "";
+  }
+  const textItem = items.find((item) => item?.type === "text" && item?.text);
+  return unwrapPaperLanternText(textItem?.text || "");
 }
 
 function setKnowledgeDefault(alias) {
@@ -2571,7 +3573,7 @@ function projectSprintPersonas(taskPacket, task = {}) {
 
 function showBenchmarkProject(projectArg) {
   const { projectPath, project } = readBenchmarkProject(projectArg);
-  console.log(`project=${project.id || slugify(path.basename(projectPath, ".json"))}`);
+  console.log(`project=${project.slug || project.id || slugify(path.basename(projectPath, ".json"))}`);
   console.log(`title=${project.title || "Untitled benchmark project"}`);
   console.log(`tasks=${project.tasks.length}`);
   for (const task of project.tasks) {
@@ -2587,7 +3589,7 @@ function showBenchmarkProject(projectArg) {
 
 function bootstrapBenchmarkProject(projectArg) {
   const { projectPath, project } = readBenchmarkProject(projectArg);
-  const projectSlug = slugify(project.id || path.basename(projectPath, ".json"));
+  const projectSlug = slugify(project.slug || project.id || path.basename(projectPath, ".json"));
   const generated = [];
   fs.mkdirSync(generatedTaskPacketsDir, { recursive: true });
   fs.mkdirSync(activeSprintsDir, { recursive: true });
@@ -2632,12 +3634,51 @@ function bootstrapBenchmarkProject(projectArg) {
   }
 }
 
+function restoreBenchmarkTaskTarget(taskPacket) {
+  const targetFile = taskPacket?.target_file ? path.resolve(process.cwd(), taskPacket.target_file) : "";
+  if (!targetFile) {
+    return;
+  }
+  const referenceFiles = Array.isArray(taskPacket.reference_files) ? taskPacket.reference_files : [];
+  const starterPath = referenceFiles
+    .map((entry) => path.resolve(process.cwd(), entry))
+    .find((entry) => path.basename(entry).toLowerCase() === "starter.cjs" && fs.existsSync(entry));
+  if (!starterPath || !fs.existsSync(targetFile)) {
+    return;
+  }
+  fs.copyFileSync(starterPath, targetFile);
+}
+
+function removePathIfExists(targetPath) {
+  if (!targetPath || !fs.existsSync(targetPath)) {
+    return;
+  }
+  fs.rmSync(targetPath, { recursive: true, force: true });
+}
+
+function resetBenchmarkProject(projectArg) {
+  const { projectPath, project } = readBenchmarkProject(projectArg);
+  const projectSlug = slugify(project.slug || project.id || path.basename(projectPath, ".json"));
+
+  for (const task of project.tasks) {
+    const taskSlug = slugify(task.slug || task.title || "task");
+    const taskPacket = benchmarkTaskPacketFromProject(project, task);
+    restoreBenchmarkTaskTarget(taskPacket);
+    removePathIfExists(sprintFilePath(`${projectSlug}--${taskSlug}`));
+    removePathIfExists(path.join(generatedTaskPacketsDir, `${projectSlug}--${taskSlug}.json`));
+    removePathIfExists(path.join(candidateRuntimeRoot, `${projectSlug}-${taskSlug}`));
+  }
+
+  removePathIfExists(projectSessionPath(projectSlug));
+  bootstrapBenchmarkProject(projectArg);
+}
+
 function benchmarkProjectSlug(projectArg) {
   const { projectPath, project } = readBenchmarkProject(projectArg);
   return {
     projectPath,
     project,
-    projectSlug: slugify(project.id || path.basename(projectPath, ".json")),
+    projectSlug: slugify(project.slug || project.id || path.basename(projectPath, ".json")),
   };
 }
 
@@ -2657,9 +3698,191 @@ function writeProjectSession(projectSlug, session) {
   writeJsonFile(projectSessionPath(projectSlug), session);
 }
 
+function projectQaPath(projectSlug) {
+  return path.join(projectQaDir, `${projectSlug}.json`);
+}
+
+function writeProjectQa(projectSlug, qa) {
+  writeJsonFile(projectQaPath(projectSlug), qa);
+}
+
+function likelyPathsFromDiagnostics(...values) {
+  const matches = new Set();
+  const pattern = /(?:^|\s)(\.?\/?[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+\.(?:ts|tsx|js|cjs|mjs|json|yaml|yml|md|sh))(?:\s|:|$)/g;
+  for (const value of values) {
+    for (const match of String(value || "").matchAll(pattern)) {
+      const normalized = String(match[1] || "").replace(/^\.\//, "");
+      if (normalized && !normalized.startsWith("node_modules/")) {
+        matches.add(normalized);
+      }
+    }
+  }
+  return Array.from(matches);
+}
+
+function parseDoctorWarnings(stdout) {
+  return String(stdout || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("warn\t"))
+    .map((line) => {
+      const [, scope = "", detail = ""] = line.split("\t");
+      return { scope, detail };
+    });
+}
+
+function benignProjectDoctorWarning(warning) {
+  const scope = String(warning?.scope || "");
+  return [
+    "sage-model",
+    "critic-model",
+    "manager-model",
+    "swarm-default-model",
+  ].includes(scope);
+}
+
+function workspaceFunctionHealthyForProject(workspace) {
+  const doctorWarnings = parseDoctorWarnings(workspace?.doctorStdout || "");
+  const functionalDoctorWarnings = doctorWarnings.filter((warning) => !benignProjectDoctorWarning(warning));
+  return workspace?.typecheckStatus === "pass"
+    && functionalDoctorWarnings.length === 0;
+}
+
+function criticBlockedOnlyByProjectInfrastructure(critic, workspace) {
+  const summary = String(critic?.summary || "").toLowerCase();
+  if (!summary) {
+    return false;
+  }
+  const mentionsOnlyInfra = /doctor=fail|contract=missing/.test(summary)
+    && !/typecheck=fail|syntax|exception|crash|failing test|regression|broken/.test(summary);
+  return mentionsOnlyInfra && workspaceFunctionHealthyForProject(workspace);
+}
+
+function runProjectWorkspaceGrade(projectSlug) {
+  const result = spawnSync("npm", ["run", "start", "--prefix", sageServerPrefixPath, "--", "grade-workspace", "--sprint", projectSlug, "--persona", "Project"], {
+    cwd: path.join(rootDir, ".."),
+    encoding: "utf8",
+    maxBuffer: 20 * 1024 * 1024,
+    env: {
+      ...process.env,
+      HERON_WORKSPACE_ROOT: path.join(rootDir, ".."),
+    },
+  });
+  const parsed = parseKeyValueOutput(result.stdout || "");
+  return {
+    ok: result.status === 0,
+    status: parsed.status || (result.status === 0 ? "pass" : "fail"),
+    weightedTotal: Number.parseFloat(parsed.weighted_total || "0") || 0,
+    doctorStatus: parsed.doctor_status || "",
+    typecheckStatus: parsed.typecheck_status || "",
+    contractStatus: parsed.contract_status || "",
+    summary: parsed.summary || truncateInline(result.stderr || result.stdout || "Project workspace grading failed"),
+    doctorStdout: parsed.doctor_stdout || "",
+    doctorStderr: parsed.doctor_stderr || "",
+    typecheckStdout: parsed.typecheck_stdout || "",
+    typecheckStderr: parsed.typecheck_stderr || "",
+  };
+}
+
+function runProjectCriticTaste(projectSlug) {
+  const result = spawnSync("npm", ["run", "start", "--prefix", sageServerPrefixPath, "--", "taste-workspace", "--sprint", projectSlug, "--persona", "Project", "--mode", "afterpolish"], {
+    cwd: path.join(rootDir, ".."),
+    encoding: "utf8",
+    maxBuffer: 20 * 1024 * 1024,
+    env: {
+      ...process.env,
+      HERON_REVIEW_ROLE: "critic",
+      HERON_WORKSPACE_ROOT: path.join(rootDir, ".."),
+    },
+  });
+  const parsed = parseKeyValueOutput(result.stdout || "");
+  return {
+    ok: result.status === 0,
+    status: parsed.status || (result.status === 0 ? "pass" : "failed"),
+    blocking: parsed.blocking || "yes",
+    weightedTotal: Number.parseFloat(parsed.weighted_total || "0") || 0,
+    summary: parsed.summary || truncateInline(result.stderr || result.stdout || "Project critic review failed"),
+  };
+}
+
+function createProjectQaFollowUpTask(projectSlug, project, qa) {
+  const slug = `${projectSlug}--integration-qa-followup`;
+  const packetPath = path.join(generatedTaskPacketsDir, `${slug}.json`);
+  const likelyPaths = likelyPathsFromDiagnostics(
+    qa?.workspace?.doctorStdout,
+    qa?.workspace?.doctorStderr,
+    qa?.workspace?.typecheckStdout,
+    qa?.workspace?.typecheckStderr,
+    qa?.workspace?.summary,
+    qa?.critic?.summary
+  );
+  const targetFile = likelyPaths[0] || ".heron/tools/heron.js";
+  const packet = {
+    ...defaultTaskPacket(slug),
+    id: slug.toUpperCase().replace(/-/g, "_"),
+    title: `Resolve integration QA findings for ${project.title || projectSlug}`,
+    module: "SYSTEM",
+    feature: "Integration QA",
+    priority: 999,
+    complexity: "high",
+    functional_retries: 3,
+    polish_passes: 1,
+    sprint_iterations: 24,
+    goal: "Fix the project-level integration and workspace-quality failures found by Heron's function-first QA sweep so the assembled system passes health checks and Critic review together.",
+    target_file: targetFile,
+    edit_scope: likelyPaths.length > 0 ? likelyPaths : [targetFile],
+    reference_files: [
+      projectQaPath(projectSlug).replace(`${rootDir}/`, ".heron/"),
+      ...((project.tasks || []).map((task) => `.heron/sprints/active/${projectSlug}--${slugify(task.slug || task.title || "task")}.yaml`)).slice(-3),
+    ],
+    workspace_seed_files: ["package.json", ".heron/tools/heron.js", "tui/index.tsx", "tui/heronData.ts"],
+    acceptance_checks: [
+      "Project workspace health passes doctor.",
+      "Project workspace passes typecheck.",
+      "Critic no longer marks the assembled project as blocking.",
+      "Follow-up fix preserves the completed task contracts already landed in the project.",
+    ],
+    verification_commands: ["npm run heron:doctor", "npm run heron:typecheck"],
+    integration_contracts: [
+      "Keep the completed project behavior working together as one system; do not regress previously completed task contracts while fixing integration issues.",
+    ],
+    notes: `Workspace summary: ${truncateInline(qa?.workspace?.summary || "none", 220)} | Critic summary: ${truncateInline(qa?.critic?.summary || "none", 220)}`,
+  };
+  fs.mkdirSync(generatedTaskPacketsDir, { recursive: true });
+  writeJsonFile(packetPath, packet);
+  return {
+    slug,
+    packetPath,
+  };
+}
+
+function runProjectIntegrationQa(projectSlug, project) {
+  const workspace = runProjectWorkspaceGrade(projectSlug);
+  const critic = runProjectCriticTaste(projectSlug);
+  const functionHealthy = workspaceFunctionHealthyForProject(workspace);
+  const criticHealthy = (critic.status === "pass" && critic.blocking !== "yes")
+    || criticBlockedOnlyByProjectInfrastructure(critic, workspace);
+  const passed = functionHealthy && criticHealthy;
+  const qa = {
+    projectSlug,
+    checkedAt: new Date().toISOString(),
+    functionHealthy,
+    criticHealthy,
+    passed,
+    workspace,
+    critic,
+    followUpTask: null,
+  };
+  if (!passed) {
+    qa.followUpTask = createProjectQaFollowUpTask(projectSlug, project, qa);
+  }
+  writeProjectQa(projectSlug, qa);
+  return qa;
+}
+
 function currentProjectSession(projectSlug, project, tasks) {
   const existing = readProjectSession(projectSlug);
-    return existing || {
+  return existing || {
       projectSlug,
       title: project.title || projectSlug,
       source: "benchmark-project",
@@ -2671,6 +3894,8 @@ function currentProjectSession(projectSlug, project, tasks) {
       completedTasks: [],
     issueTasks: [],
     blockedTasks: [],
+    followUpTasks: [],
+    qa: null,
     totalTasks: tasks.length,
     lastError: "",
   };
@@ -2817,19 +4042,71 @@ function markSprintRunIssue(sprintSlug, errorMessage, runStatus = "failed") {
   writeFile(targetPath, content);
 }
 
+function markSprintPausedForModelState(sprintSlug, message) {
+  const targetPath = sprintFilePath(sprintSlug);
+  if (!fs.existsSync(targetPath)) {
+    return;
+  }
+  let content = readFile(targetPath);
+  content = upsertScopedField(content, "latest_run", "status", "paused");
+  content = upsertScopedField(content, "latest_run", "winner", topLevelValue(content, "winning_candidate") || "Pending");
+  content = upsertScopedField(content, "latest_run", "sage_status", getScopedValue(content, "sage", "status") || "queued");
+  content = upsertScopedField(content, "latest_run", "log", message);
+  content = replaceScopedList(content, "latest_run", "events", [
+    message,
+    "Awaiting a valid local swarm model runtime before resuming.",
+  ]);
+  writeFile(targetPath, content);
+}
+
 async function runBenchmarkProject(projectArg) {
   const { project, projectSlug } = ensureBenchmarkProjectBootstrapped(projectArg);
   const tasks = [...project.tasks]
     .filter((task) => task && (task.slug || task.title))
     .sort((left, right) => Number(left.priority || 999) - Number(right.priority || 999));
   const session = currentProjectSession(projectSlug, project, tasks);
+  const runtimeState = await syncModelRuntimeState();
   let progress = benchmarkProjectProgress(projectSlug, tasks);
   session.completedTasks = progress.completedTasks;
   session.issueTasks = progress.issueTasks;
   session.blockedTasks = progress.blockedTasks;
   let issues = progress.issueTasks.length;
 
+  if (!runtimeState.validSwarm) {
+    const nextTask = nextRunnableBenchmarkTask(projectSlug, tasks);
+    const pauseMessage = runtimeState.pauseReason || "Invalid model state for Swarm";
+    session.status = "paused";
+    session.currentTask = nextTask ? `${projectSlug}--${nextTask.taskSlug}` : "";
+    session.lastError = pauseMessage;
+    session.updatedAt = new Date().toISOString();
+    writeProjectSession(projectSlug, session);
+    if (nextTask) {
+      const sprintSlug = `${projectSlug}--${nextTask.taskSlug}`;
+      setActiveSprint(sprintSlug);
+      markSprintPausedForModelState(sprintSlug, pauseMessage);
+    }
+    console.log(`project=${projectSlug}`);
+    console.log(`project_status=paused`);
+    console.log(`reason=${pauseMessage}`);
+    return;
+  }
+
   while (true) {
+    const loopRuntimeState = await syncModelRuntimeState();
+    if (!loopRuntimeState.validSwarm) {
+      const pauseMessage = loopRuntimeState.pauseReason || "Invalid model state for Swarm";
+      session.status = "paused";
+      session.lastError = pauseMessage;
+      session.updatedAt = new Date().toISOString();
+      writeProjectSession(projectSlug, session);
+      if (session.currentTask) {
+        markSprintPausedForModelState(session.currentTask, pauseMessage);
+      }
+      console.log(`project=${projectSlug}`);
+      console.log(`project_status=paused`);
+      console.log(`reason=${pauseMessage}`);
+      return;
+    }
     const nextTask = nextRunnableBenchmarkTask(projectSlug, tasks);
     if (!nextTask) {
       break;
@@ -2897,18 +4174,53 @@ async function runBenchmarkProject(projectArg) {
   const total = tasks.length;
   progress = benchmarkProjectProgress(projectSlug, tasks);
   const incomplete = progress.remainingTasks;
+  let qa = null;
+  if (incomplete.length === 0) {
+    qa = runProjectIntegrationQa(projectSlug, project);
+  }
   session.currentTask = "";
   session.updatedAt = new Date().toISOString();
-  session.status = incomplete.length === 0 ? "completed" : issues > 0 ? "partial" : "idle";
+  session.status = incomplete.length === 0
+    ? (qa?.passed === false ? "follow_up_needed" : "completed")
+    : issues > 0 ? "partial" : "idle";
   session.completedTasks = progress.completedTasks;
   session.issueTasks = progress.issueTasks;
   session.blockedTasks = progress.blockedTasks;
+  session.followUpTasks = qa?.followUpTask ? [qa.followUpTask.slug] : [];
+  session.qa = qa;
   session.completedAt = new Date().toISOString();
   writeProjectSession(projectSlug, session);
   console.log(`project=${projectSlug}`);
   console.log(`completed_tasks=${progress.completedTasks.length}/${total}`);
   console.log(`remaining_tasks=${incomplete.length}`);
   console.log(`issue_tasks=${progress.issueTasks.length}`);
+  if (qa) {
+    console.log(`project_qa_status=${qa.passed ? "pass" : "fail"}`);
+    console.log(`project_qa_function=${qa.functionHealthy ? "pass" : "fail"}`);
+    console.log(`project_qa_critic=${qa.criticHealthy ? "pass" : "fail"}`);
+    if (qa.followUpTask) {
+      console.log(`project_qa_followup=${qa.followUpTask.slug}`);
+      console.log(`project_qa_packet=${path.relative(process.cwd(), qa.followUpTask.packetPath)}`);
+    }
+  }
+}
+
+function runProjectQaCommand(projectArg) {
+  const { project, projectSlug } = benchmarkProjectSlug(projectArg);
+  const qa = runProjectIntegrationQa(projectSlug, project);
+  console.log(`project=${projectSlug}`);
+  console.log(`project_qa_status=${qa.passed ? "pass" : "fail"}`);
+  console.log(`project_qa_function=${qa.functionHealthy ? "pass" : "fail"}`);
+  console.log(`project_qa_critic=${qa.criticHealthy ? "pass" : "fail"}`);
+  console.log(`workspace_status=${qa.workspace.status}`);
+  console.log(`doctor_status=${qa.workspace.doctorStatus || "unknown"}`);
+  console.log(`typecheck_status=${qa.workspace.typecheckStatus || "unknown"}`);
+  console.log(`critic_status=${qa.critic.status}`);
+  console.log(`critic_blocking=${qa.critic.blocking}`);
+  if (qa.followUpTask) {
+    console.log(`project_qa_followup=${qa.followUpTask.slug}`);
+    console.log(`project_qa_packet=${path.relative(process.cwd(), qa.followUpTask.packetPath)}`);
+  }
 }
 
 function sectionValue(content, heading) {
@@ -3119,7 +4431,9 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
   }
 
   const { sprintSlug, targetPath } = resolveSprintSlug(optionalSprintSlug);
-  const sprint = readFile(targetPath);
+  const executionRoot = path.resolve(options.workspaceDir || process.cwd());
+  const workspaceSprintPath = path.join(executionRoot, ".heron", "sprints", "active", `${sprintSlug}.yaml`);
+  const sprint = fs.existsSync(workspaceSprintPath) ? readFile(workspaceSprintPath) : readFile(targetPath);
   const contractPath = path.join(contractsDir, `${sprintSlug}.md`);
   if (!fs.existsSync(contractPath)) {
     throw new Error(`Sprint contract missing: ${contractPath}. Run emit-contract first.`);
@@ -3146,19 +4460,15 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
   ].join(", ");
   const promptSlug = slugify(`${sprintSlug}-${personaName}`);
   const promptPath = path.join(piPromptsDir, `${promptSlug}.md`);
-  const scope = structuredOutputScopeForSprint(sprint, sprintTaskPacketForWorkspace(process.cwd(), sprintSlug));
+  const taskPacket = sprintTaskPacketForWorkspace(executionRoot, sprintSlug);
+  const scope = structuredOutputScopeForSprint(sprint, taskPacket);
   const verificationCommand = noteValueByPrefix(listSectionValues(sprint, "notes"), "Verification command: ") || "";
   const verificationContextFiles = referencedLocalFilesFromVerificationCommand(verificationCommand);
   const snapshotScope = {
     ...scope,
     contextFiles: uniquePaths([...(scope.contextFiles || []), ...verificationContextFiles]),
   };
-  const workspaceSnapshot = structuredOutputWorkspaceSnapshot(snapshotScope, process.cwd());
-  const currentTargetContent = scope.targetFile
-    ? readFile(path.join(process.cwd(), scope.targetFile))
-    : "";
-  const targetFileLooksIncomplete = /TODO|throw new Error\(["'`]TODO/i.test(currentTargetContent);
-  scope.requireWrite = targetFileLooksIncomplete;
+  const workspaceSnapshot = structuredOutputWorkspaceSnapshot(snapshotScope, executionRoot);
   const qwenThinkTagGuard = runtime.modelConfig.provider === "openai-compatible"
     && /^Qwen\/Qwen3\.5-/i.test(runtime.model || runtime.modelConfig.model || "")
     ? "<think></think>\n\n"
@@ -3168,32 +4478,62 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
     || scope.targetFile.includes(".heron/benchmarks/live_tasks/");
   const localStructuredOutputMode = runtime.modelConfig.provider === "openai-compatible" && Boolean(scope.mode);
   const directWorkspaceEditMode = localStructuredOutputMode && isBenchmarkTask;
+  const currentTargetContent = scope.targetFile
+    ? readFile(path.join(executionRoot, scope.targetFile))
+    : "";
+  const directTaskDirRelative = directWorkspaceEditMode && scope.targetFile
+    ? path.dirname(scope.targetFile)
+    : "";
+  const localTargetPath = directWorkspaceEditMode && scope.targetFile
+    ? path.basename(scope.targetFile)
+    : scope.targetFile;
+  const localVerificationCommand = directWorkspaceEditMode && verificationCommand && directTaskDirRelative
+    ? verificationCommand.split(directTaskDirRelative.replace(/\\/g, "/") + "/").join("")
+    : verificationCommand;
+  const targetFileLooksIncomplete = /TODO|throw new Error\(["'`]TODO/i.test(currentTargetContent);
+  scope.requireWrite = targetFileLooksIncomplete;
   const benchmarkCarryForwardNotes = isBenchmarkTask
     ? listSectionValues(sprint, "notes").filter((note) => {
         const normalized = normalizeSprintNote(note);
         if (!normalized) {
           return false;
         }
-        if (
-          normalized.startsWith("Target file:")
-          || normalized.startsWith("Verification command:")
-          || normalized.startsWith("Benchmark strategy:")
-          || normalized.startsWith("Imported Pi session:")
-          || normalized.startsWith("Pi assistant summary:")
-        ) {
-          return false;
-        }
-        return true;
+        return (
+          normalized.startsWith("Previous winner:")
+          || normalized.startsWith("Polish phase:")
+          || normalized.startsWith("Polish branch:")
+          || normalized.startsWith("Polish incumbent score:")
+          || normalized.startsWith("Sage advice round ")
+          || normalized.startsWith("Carry forward incumbent summary:")
+          || normalized.startsWith("Repair target:")
+        );
       })
     : [];
   const isPolishBenchmark = benchmarkCarryForwardNotes.some((note) => /^Polish phase:/i.test(note) || /^Polish persona:/i.test(note));
   const mustChangeBenchmarkTarget = benchmarkCarryForwardNotes.some((note) => /requires a code change\. a no-op is a fail\./i.test(note));
+  const benchmarkAssertions = uniquePaths([
+    ...(((benchmarkPackEntryForTask(personaName, executionMode, scope.targetFile) || {}).verification_assertions || [])
+      .map((item) => String(item || "").trim())
+      .filter(Boolean)),
+    ...((taskPacket?.acceptance_checks || []).map((item) => String(item || "").trim()).filter(Boolean)),
+    ...((taskPacket?.integration_contracts || []).map((item) => String(item || "").trim()).filter(Boolean)),
+  ]);
+  const benchmarkPackEntry = benchmarkPackEntryForTask(personaName, executionMode, scope.targetFile);
+  const benchmarkWhy = String(benchmarkPackEntry?.why || taskPacket?.notes || taskPacket?.goal || "").trim();
+  const benchmarkExpectedMove = String(benchmarkPackEntry?.expected_move || taskPacket?.goal || "").trim();
+  const benchmarkTaskHints = (benchmarkPackEntry?.task_hints || [])
+    .map((item) => String(item || "").trim())
+    .filter(Boolean);
+  const benchmarkAvoidPatterns = (benchmarkPackEntry?.avoid_patterns || [])
+    .map((item) => String(item || "").trim())
+    .filter(Boolean);
   const concisePersonaGuidance = personaContent
     .split("\n")
     .map((line) => line.trimEnd())
     .filter(Boolean)
-    .slice(0, 8)
+    .slice(0, 14)
     .join("\n");
+  const personaPrinciples = relevantPersonaPrinciples(personaName, 3);
   const structuredOutputContractLines = localStructuredOutputMode && !directWorkspaceEditMode
     ? [
         "",
@@ -3238,22 +4578,48 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
   const prompt = isBenchmarkTask && directWorkspaceEditMode
     ? [
         qwenThinkTagGuard,
-        `# Heron Task: ${sprintSlug} / ${personaName}`,
+        `# Persona Pack Task: ${sprintSlug} / ${personaName}`,
         "",
         `You are ${personaName}.`,
-        `You are operating inside the task workspace and must edit ${scope.targetFile} directly using the available tools.`,
+        `You are operating inside the task directory and must edit ${localTargetPath} directly using the available tools.`,
         "Do the work in the workspace, then stop with a short plain-text completion note.",
         "",
         "## Persona Guidance",
         concisePersonaGuidance,
-        ...(modeOverlayLines.length > 0 ? ["", ...modeOverlayLines] : []),
+        "",
+        ...(personaPrinciples.length > 0
+          ? [
+              "## Persona Principles",
+              ...formatPersonaPrincipleBullets(personaPrinciples),
+              "",
+            ]
+          : []),
+        "## Mode Overlay",
+        `- Mode: ${executionMode}`,
+        `- Suggested temperature: ${temperature || "provider-default"}`,
+        "",
+        "## Round Context",
+        `- Time budget: up to ${promptRoundBudgetLabel(taskPacket)} for this round.`,
+        "- Other personas are solving the same task from different angles.",
+        `- Your best chance of winning is to lean into ${personaName}'s strengths without sacrificing correctness.`,
+        executionMode === "polish"
+          ? "- Use the budget to make one narrow, high-confidence improvement; do not churn a passing incumbent."
+          : "- Use the budget to harden edge cases if they are cheap to verify; do not churn the code just to appear distinctive.",
         "",
         "## Task",
-        `- Sprint: ${sprintSlug}`,
-        `- Title: ${title}`,
-        `- Target file: ${scope.targetFile}`,
-        `- Verification command: ${verificationCommand || "none"}`,
+        ...(benchmarkWhy ? [`- Why: ${benchmarkWhy}`] : []),
+        ...(benchmarkExpectedMove ? [`- Expected move: ${benchmarkExpectedMove}`] : []),
+        `- Target file: ${localTargetPath}`,
+        `- Verification command: ${localVerificationCommand || "none"}`,
+        ...(benchmarkWhy || benchmarkExpectedMove ? [] : [`- Title: ${title}`]),
         "",
+        ...(benchmarkAssertions.length > 0
+          ? [
+              "## Acceptance Assertions",
+              ...benchmarkAssertions.map((item) => `- ${item}`),
+              "",
+            ]
+          : []),
         ...(benchmarkCarryForwardNotes.length > 0
           ? [
               "## Carry Forward Notes",
@@ -3261,13 +4627,30 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
               "",
             ]
           : []),
+        ...(benchmarkTaskHints.length > 0
+          ? [
+              "## Task Hints",
+              ...benchmarkTaskHints.map((item) => `- ${item}`),
+              "",
+            ]
+          : []),
+        ...(benchmarkAvoidPatterns.length > 0
+          ? [
+              "## Avoid",
+              ...benchmarkAvoidPatterns.map((item) => `- ${item}`),
+              "",
+            ]
+          : []),
         "## Rules",
+        ...compactBenchmarkModeRules(executionMode),
         "- Edit only the target file unless the task packet explicitly requires another scoped file.",
         "- Preserve the expected module export shape.",
+        "- Before your first tool call, emit one short line exactly like `Strategy: tighten parser edges` using 3-6 words.",
         "- Work directly; do not explain your plan.",
         "- Do not paste the full file into your final answer.",
         "- Do not narrate verification.",
-        "- Do not reread the sprint yaml, task packet, or verification files unless the embedded snapshot is missing required detail.",
+        "- Do not output shell commands.",
+        "- The embedded assertions are sufficient; do not spend this round rereading the verification files.",
         ...(isPolishBenchmark
           ? [
               "- Treat the incumbent as the default winner.",
@@ -3277,11 +4660,15 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
           : []),
         "",
         "## Completion Contract",
-        `- Make the edit directly in ${scope.targetFile}.`,
+        `- Make the edit directly in ${localTargetPath}.`,
+        "- Open with `Strategy: <3-6 words>` before using tools.",
         "- Your final answer should be one short sentence, not code.",
         "",
-        "## Workspace Snapshot",
-        ...workspaceSnapshot,
+        "## Current Target File",
+        `### ${localTargetPath}`,
+        `\`\`\`${path.extname(localTargetPath).replace(/^\./, "") || "text"}`,
+        currentTargetContent.trimEnd(),
+        "```",
         "",
       ].join("\n")
     : isBenchmarkTask && localStructuredOutputMode
@@ -3393,6 +4780,10 @@ function emitPiHandoff(personaName, optionalSprintSlug, options = {}) {
   ].join(" ");
 
   console.log(promptPath);
+  console.log(`prompt_branch=${isBenchmarkTask ? (directWorkspaceEditMode ? "benchmark-direct-edit" : (localStructuredOutputMode ? "benchmark-structured-output" : "generic")) : "generic"}`);
+  console.log(`prompt_scope_mode=${scope.mode || "none"}`);
+  console.log(`prompt_is_benchmark=${isBenchmarkTask ? "yes" : "no"}`);
+  console.log(`prompt_direct_workspace_edit=${directWorkspaceEditMode ? "yes" : "no"}`);
   console.log(`pi_provider=${runtime.provider}`);
   console.log(`pi_model=${runtime.model}`);
   if (runtime.modelsJsonPath) {
@@ -4209,16 +5600,26 @@ function newestSessionFile(sessionDir) {
 
 function sessionCompletionState(sessionPath) {
   if (!sessionPath || !fs.existsSync(sessionPath)) {
-    return { complete: false, success: false, role: "", stopReason: "", errorMessage: "" };
+    return { complete: false, success: false, role: "", stopReason: "", errorMessage: "", canSalvage: false };
   }
 
   const lines = readFile(sessionPath).split("\n").filter(Boolean);
   let lastMessage = null;
+  let lastMessageEntry = null;
+  let sawSuccessfulWorkspaceEdit = false;
   for (const line of lines) {
     try {
       const entry = JSON.parse(line);
       if (entry?.type === "message" && entry?.message) {
         lastMessage = entry.message;
+        lastMessageEntry = entry;
+        if (
+          entry.message.role === "toolResult"
+          && entry.message.isError === false
+          && ["edit", "write"].includes(String(entry.message.toolName || ""))
+        ) {
+          sawSuccessfulWorkspaceEdit = true;
+        }
       }
     } catch {
       continue;
@@ -4226,8 +5627,8 @@ function sessionCompletionState(sessionPath) {
   }
 
   const role = lastMessage?.role || "";
-  const stopReason = lastMessage?.stopReason || "";
-  const errorMessage = lastMessage?.errorMessage || "";
+  const stopReason = lastMessageEntry?.stopReason || lastMessage?.stopReason || "";
+  const errorMessage = lastMessageEntry?.errorMessage || lastMessage?.errorMessage || "";
   const complete = role === "assistant" && stopReason !== "toolUse";
   return {
     complete,
@@ -4235,12 +5636,14 @@ function sessionCompletionState(sessionPath) {
     role,
     stopReason,
     errorMessage,
+    canSalvage: !complete && sawSuccessfulWorkspaceEdit && !errorMessage,
   };
 }
 
 async function waitForCompletedSession(sessionDir, beforeSession, timeoutMs = 180000, expectedPromptContent = "") {
   const startedAt = Date.now();
   const expectedFingerprint = expectedPromptContent ? promptFingerprint(expectedPromptContent) : "";
+  const salvageIdleMs = 15000;
   while (Date.now() - startedAt < timeoutMs) {
     const current = newestSessionFile(sessionDir);
     if (
@@ -4251,6 +5654,18 @@ async function waitForCompletedSession(sessionDir, beforeSession, timeoutMs = 18
       const state = sessionCompletionState(current);
       if (state.complete) {
         return { sessionPath: current, ...state };
+      }
+      if (state.canSalvage) {
+        const mtimeMs = fs.statSync(current).mtimeMs;
+        if (Date.now() - mtimeMs >= salvageIdleMs) {
+          return {
+            sessionPath: current,
+            ...state,
+            complete: true,
+            success: true,
+            stopReason: "stalled_tool_result",
+          };
+        }
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -4265,7 +5680,14 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
   emitPiHandoff(personaName, sprintSlug, { phaseName: options.phaseName || "" });
   const promptContent = readFile(promptPath);
   const workingDir = path.resolve(options.cwd || process.cwd());
-  const sessionDir = path.resolve(options.sessionDir || path.join(workingDir, ".heron", "pi_sessions"));
+  const attemptKey = options.attemptKey || candidateAttemptKey({
+    personaName,
+    phaseName: options.phaseName || "",
+    phaseIndex: options.phaseIndex || 0,
+    roundIndex: options.roundIndex || 0,
+  });
+  const sessionDirBase = path.resolve(options.sessionDirBase || path.join(workingDir, ".heron", "pi_sessions"));
+  const sessionDir = path.resolve(options.sessionDir || path.join(sessionDirBase, attemptKey));
   const modelAlias = getRoleModelAlias(`agent:${personaName}`);
   const runtime = resolvePiRuntime(modelAlias);
   const context = resolveRoleContext(`agent:${personaName}`);
@@ -4280,7 +5702,8 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
   childEnv.HERON_AGENT_CONTEXT_ANXIETY = context.anxiety ? "yes" : "no";
   childEnv.HERON_AGENT_THINKING = thinking;
   childEnv.HERON_AGENT_TEMPERATURE = temperature;
-  const agentDir = path.resolve(options.agentDir || path.join(workingDir, ".heron", "runtime", "pi", "project-auth"));
+  const agentDirBase = path.resolve(options.agentDirBase || path.join(workingDir, ".heron", "runtime", "pi", "project-auth"));
+  const agentDir = path.resolve(options.agentDir || path.join(agentDirBase, attemptKey));
   fs.mkdirSync(agentDir, { recursive: true });
   childEnv.PI_CODING_AGENT_DIR = agentDir;
   if (runtime.modelsJsonPath) {
@@ -4294,6 +5717,9 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
     && (sprintSlug.startsWith("bench-")
       || (structuredScope.targetFile || "").includes(".heron/benchmarks/tasks/")
       || (structuredScope.targetFile || "").includes(".heron/benchmarks/live_tasks/"));
+  const directTaskCwd = directWorkspaceEditMode && structuredScope.targetFile
+    ? path.join(workingDir, path.dirname(structuredScope.targetFile))
+    : workingDir;
   const toolsEnabled = directWorkspaceEditMode || !structuredOutputMode;
   const result = await runPiCliPrompt({
     promptContent,
@@ -4301,10 +5727,10 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
     childEnv,
     thinking,
     temperature,
-    maxTokens: structuredOutputMode ? 1400 : 360,
+    maxTokens: structuredOutputMode ? 900 : 360,
     sessionDir,
-    cwd: workingDir,
-    tools: directWorkspaceEditMode ? "read,edit,write,ls,find,grep" : "",
+    cwd: directTaskCwd,
+    tools: directWorkspaceEditMode ? "read,edit,write,ls,find,grep,bash" : "",
     disableTools: !toolsEnabled,
     preferDirectOpenAICompatible: structuredOutputMode && !directWorkspaceEditMode,
   });
@@ -4317,6 +5743,7 @@ async function runPiBotSession(personaName, sprintSlug, options = {}) {
   return {
     personaName,
     sprintSlug,
+    attemptKey,
     modelAlias,
     provider: piCliProviderForRuntime(runtime),
     model: runtime.model,
@@ -4627,6 +6054,14 @@ function candidateSessionDir(workspaceDir) {
   return path.join(workspaceDir, ".heron", "pi_sessions");
 }
 
+function candidateAgentRuntimeDir(workspaceDir) {
+  return path.join(workspaceDir, ".heron", "runtime", "pi", "project-auth");
+}
+
+function candidateAttemptKey({ personaName = "", phaseName = "", phaseIndex = 0, roundIndex = 0 }) {
+  return `${slugify(phaseName || "session")}-${phaseIndex || 0}-round-${roundIndex || 0}-${slugify(personaName || "agent")}-${stamp()}-${crypto.randomUUID().slice(0, 8)}`;
+}
+
 function readCandidateSprint(workspaceDir, sprintSlug) {
   return readFile(candidateSprintPath(workspaceDir, sprintSlug));
 }
@@ -4638,6 +6073,7 @@ function stageCandidateWorkspaces(baseWorkspaceDir, sprintSlug, phaseName, phase
   const scope = structuredOutputScopeForSprint(rootSprintContent, taskPacket);
   const staged = [];
   for (const personaName of personas) {
+    ensurePiProviderOverride(getRoleModelAlias(`agent:${personaName}`));
     const workspaceDir = candidateWorkspacePath(sprintSlug, phaseName, phaseIndex, personaName);
     if (taskPacket) {
       copyTaskWorkspaceSnapshot(baseWorkspaceDir, workspaceDir, sprintSlug, taskPacket, packetPath);
@@ -4646,9 +6082,45 @@ function stageCandidateWorkspaces(baseWorkspaceDir, sprintSlug, phaseName, phase
     } else {
       copyWorkspaceSnapshot(baseWorkspaceDir, workspaceDir, false);
     }
+    refreshWorkspacePiModels(workspaceDir);
     staged.push({ personaName, workspaceDir });
   }
   return staged;
+}
+
+function seedPolishCarryForwardNotes(workspaceDir, sprintSlug, incumbentCandidate, phaseIndex, branchIndex) {
+  if (!workspaceDir || !incumbentCandidate) {
+    return;
+  }
+  const sprintPath = candidateSprintPath(workspaceDir, sprintSlug);
+  if (!fs.existsSync(sprintPath)) {
+    return;
+  }
+  let content = readFile(sprintPath);
+  content = removeSprintNotesByPrefixes(content, [
+    "Previous winner:",
+    "Polish phase:",
+    "Polish branch:",
+    "Polish incumbent score:",
+    "Sage advice round ",
+    "Carry forward incumbent summary:",
+  ]);
+  const incumbentScore = Math.round(candidateCompositeScore(incumbentCandidate) * 10) / 10;
+  const notes = [
+    `Previous winner: ${incumbentCandidate.personaName || "pending"}`,
+    `Polish phase: ${phaseIndex}`,
+    `Polish branch: ${branchIndex}`,
+    `Polish incumbent score: ${incumbentScore}`,
+  ];
+  const reviewSummary = truncateInline(incumbentCandidate.review?.summary || "");
+  if (reviewSummary) {
+    notes.push(`Sage advice round ${phaseIndex}: ${reviewSummary}`);
+  }
+  const incumbentSummary = truncateInline(incumbentCandidate.summary || "");
+  if (incumbentSummary && !isLowSignalSummary(incumbentSummary)) {
+    notes.push(`Carry forward incumbent summary: ${incumbentSummary}`);
+  }
+  writeFile(sprintPath, appendSprintNotes(content, notes));
 }
 
 function sprintTaskPacketForWorkspace(workspaceDir, sprintSlug) {
@@ -4719,6 +6191,7 @@ function salvageTimedOutCandidateWorkspace(workspaceDir, sprintSlug, personaName
     workspaceDir,
     review,
     criticReview,
+    recoveredFromFailure: true,
     sessionPath,
     sessionRelativePath: sessionPath ? path.relative(process.cwd(), sessionPath) : "",
     summary: sessionPath ? piSessionSummary(sessionPath) : `Recovered candidate after timeout: ${review.summary || "workspace reviewed"}`,
@@ -4789,6 +6262,13 @@ function candidateCompositeScore(candidate) {
   return sageScore;
 }
 
+function candidateAttemptRank(candidate) {
+  const phaseIndex = Number(candidate?.phaseIndex || 0);
+  const roundIndex = Number(candidate?.roundIndex || 0);
+  const sequence = Number(candidate?.sequence || 0);
+  return phaseIndex * 1_000_000 + roundIndex * 1_000 + sequence;
+}
+
 function betterCandidate(left, right) {
   const leftPass = candidateEffectivePass(left);
   const rightPass = candidateEffectivePass(right);
@@ -4800,11 +6280,76 @@ function betterCandidate(left, right) {
   if (leftScore !== rightScore) {
     return leftScore > rightScore ? left : right;
   }
+  const leftTestPass = left?.review?.testStatus === "pass";
+  const rightTestPass = right?.review?.testStatus === "pass";
+  if (leftTestPass !== rightTestPass) {
+    return rightTestPass ? right : left;
+  }
+  const leftRank = candidateAttemptRank(left);
+  const rightRank = candidateAttemptRank(right);
+  if (leftRank !== rightRank) {
+    return rightRank > leftRank ? right : left;
+  }
   return left.personaName < right.personaName ? left : right;
 }
 
 function bestCandidate(candidates) {
   return candidates.reduce((best, current) => (!best ? current : betterCandidate(best, current)), null);
+}
+
+function flattenPhaseCandidates(phaseLogs) {
+  const all = [];
+  for (const phase of phaseLogs || []) {
+    for (const candidate of phase?.successes || []) {
+      if (!candidate?.workspaceDir || !candidate?.review) {
+        continue;
+      }
+      all.push(candidate);
+    }
+  }
+  return all;
+}
+
+function candidateReviewMismatch(rootReview, candidate) {
+  if (!rootReview || !candidate?.review) {
+    return false;
+  }
+  const candidatePass = candidateEffectivePass(candidate);
+  const rootPass = String(rootReview.status || "") === "pass";
+  if (candidatePass !== rootPass) {
+    return true;
+  }
+  const candidateScore = Number(candidate.review.weightedTotal || 0);
+  const rootScore = Number(rootReview.weightedTotal || 0);
+  return rootScore + 0.5 < candidateScore;
+}
+
+function reconcileWinnerSync(rootDir, sprintSlug, currentWinner, currentRootReview, phaseLogs) {
+  const contenders = flattenPhaseCandidates(phaseLogs)
+    .sort((left, right) => (betterCandidate(left, right) === left ? -1 : 1));
+  let bestWinner = currentWinner;
+  let bestReview = currentRootReview;
+  let bestSync = path.resolve(currentWinner.workspaceDir) !== path.resolve(process.cwd())
+    ? syncCandidateWorkspaceOutcome(currentWinner.workspaceDir, process.cwd(), sprintSlug)
+    : { mode: "in-place", files: [] };
+
+  for (const contender of contenders) {
+    const sync = path.resolve(contender.workspaceDir) !== path.resolve(process.cwd())
+      ? syncCandidateWorkspaceOutcome(contender.workspaceDir, process.cwd(), sprintSlug)
+      : { mode: "in-place", files: [] };
+    const review = maybeRunSageReview(sprintSlug, contender.personaName);
+    const mergedCandidate = { ...contender, criticReview: contender.criticReview || null };
+    if (!bestReview || betterCandidate(mergedCandidate, { ...bestWinner, review: bestReview, criticReview: bestWinner.criticReview || null }) === mergedCandidate) {
+      bestWinner = contender;
+      bestReview = review;
+      bestSync = sync;
+    }
+    if (!candidateReviewMismatch(review, contender)) {
+      return { winner: contender, rootReview: review, winnerSync: sync };
+    }
+  }
+
+  return { winner: bestWinner, rootReview: bestReview, winnerSync: bestSync };
 }
 
 function candidateStabilityKey(candidate, relativeTargetFile = "") {
@@ -4849,6 +6394,16 @@ function stageSwarmCandidateNotes(phaseName, phaseIndex, roundIndex, candidates,
     notes.push(
       `Swarm candidate: persona=${candidate.personaName} phase=${phaseName} phase_index=${phaseIndex} round=${roundIndex} review=${reviewStatus} weighted=${weighted} mode=${mode} critic=${criticStatus}`
     );
+    if (candidate.recoveredFromFailure) {
+      notes.push(
+        `Swarm recovered: persona=${candidate.personaName} phase=${phaseName} phase_index=${phaseIndex} round=${roundIndex} review=${reviewStatus} weighted=${weighted}`
+      );
+    }
+    if (candidate.paperLanternHint) {
+      notes.push(
+        `Paper Lantern repair: persona=${candidate.personaName} phase=${phaseName} phase_index=${phaseIndex} round=${roundIndex} hint=${truncateInline(candidate.paperLanternHint, 320)}`
+      );
+    }
   }
   for (const failure of failures) {
     const code = classifyCandidateFailure(failure.message);
@@ -4986,8 +6541,71 @@ function effectiveSwarmConcurrency(personas, configuredConcurrency) {
   return requested;
 }
 
+function metricsUrlForModel(model) {
+  const location = String(model?.location || "").trim();
+  if (!location || !/^https?:\/\//i.test(location)) {
+    return "";
+  }
+  return location.replace(/\/v1\/?$/i, "/metrics");
+}
+
+async function fetchRuntimeMetrics(modelAlias) {
+  const model = getModelByAlias(modelAlias);
+  const url = metricsUrlForModel(model);
+  if (!url) {
+    return null;
+  }
+  try {
+    const response = await fetch(url, { method: "GET" });
+    if (!response.ok) {
+      return null;
+    }
+    const text = await response.text();
+    const capture = (metricName) => {
+      const match = text.match(new RegExp(`${metricName}\\{[^\\n]*\\}\\s+([0-9.]+)`));
+      return match ? Number.parseFloat(match[1]) : 0;
+    };
+    return {
+      requestsRunning: capture("vllm:num_requests_running"),
+      requestsWaiting: capture("vllm:num_requests_waiting"),
+      kvUsage: capture("vllm:kv_cache_usage_perc"),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function waitForRuntimeIdle(modelAlias, label = "", timeoutMs = 30000) {
+  if (!modelAlias) {
+    return;
+  }
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const metrics = await fetchRuntimeMetrics(modelAlias);
+    if (!metrics) {
+      return;
+    }
+    if (metrics.requestsRunning <= 0 && metrics.requestsWaiting <= 0 && metrics.kvUsage <= 0.001) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (label) {
+    console.warn(`runtime idle wait timed out for ${label}`);
+  }
+}
+
 async function runSwarm(optionalSprintSlug) {
   const { sprintSlug, targetPath } = resolveSprintSlug(optionalSprintSlug);
+  const runtimeState = await syncModelRuntimeState();
+  if (!runtimeState.validSwarm) {
+    const pauseMessage = runtimeState.pauseReason || "Invalid model state for Swarm";
+    markSprintPausedForModelState(sprintSlug, pauseMessage);
+    console.log(`sprint=${sprintSlug}`);
+    console.log(`status=paused`);
+    console.log(`reason=${pauseMessage}`);
+    return;
+  }
   let sprintContent = readFile(targetPath);
   const cleanedSprintContent = removeTransientSwarmNotes(sprintContent);
   if (cleanedSprintContent !== sprintContent) {
@@ -4995,6 +6613,29 @@ async function runSwarm(optionalSprintSlug) {
     sprintContent = cleanedSprintContent;
   }
   const taskPacket = sprintTaskPacketForWorkspace(process.cwd(), sprintSlug);
+  const researchQuery = [
+    topLevelValue(sprintContent, "title") || sprintSlug,
+    taskPacket?.objective || "",
+    Array.isArray(taskPacket?.tags) ? taskPacket.tags.join(", ") : "",
+  ].filter(Boolean).join(" | ");
+  if (knowledgeProviderForRole("manager") === "paperlantern-code" && researchQuery) {
+    try {
+      const kickoffBrief = await paperLanternExploreText(
+        researchQuery,
+        "JavaScript/Node.js implementation; benchmark coding task; prefer practical, testable approaches."
+      );
+      if (kickoffBrief) {
+        sprintContent = upsertSprintNoteByPrefix(
+          sprintContent,
+          "Paper Lantern kickoff:",
+          `Paper Lantern kickoff: ${truncateInline(kickoffBrief, 320)}`
+        );
+        writeFile(targetPath, sprintContent);
+      }
+    } catch {
+      // Keep swarm execution moving if research lookup fails.
+    }
+  }
   const targetPersonaCount = Math.max(
     numericValue(getContextPlanningValue("target_active_bots"), 3),
     explicitPersonaCountForSprint(sprintContent)
@@ -5038,10 +6679,11 @@ async function runSwarm(optionalSprintSlug) {
   latestRunContent = replaceTopLevelValue(latestRunContent, "round", "1");
   writeFile(targetPath, latestRunContent);
 
-  async function runPhase(phaseName, phaseIndex, baseWorkspaceDir, rounds, stopOnFirstPassingRound, personas) {
+async function runPhase(phaseName, phaseIndex, baseWorkspaceDir, rounds, stopOnFirstPassingRound, personas) {
     const staged = stageCandidateWorkspaces(baseWorkspaceDir, sprintSlug, phaseName, phaseIndex, personas);
     const candidateMap = new Map(staged.map((entry) => [entry.personaName, entry.workspaceDir]));
     const phaseCandidates = [];
+    let candidateSequence = 0;
     let bestOverall = null;
     let bestPassing = null;
     let anyPassing = false;
@@ -5070,16 +6712,44 @@ async function runSwarm(optionalSprintSlug) {
           try {
             const result = await runPiBotSession(personaName, sprintSlug, {
               cwd: workspaceDir,
-              sessionDir: candidateSessionDir(workspaceDir),
-              agentDir: path.join(workspaceDir, ".heron", "runtime", "pi", "project-auth"),
               phaseName,
+              phaseIndex,
+              roundIndex,
+              sessionDirBase: candidateSessionDir(workspaceDir),
+              agentDirBase: candidateAgentRuntimeDir(workspaceDir),
+              workspaceDir,
             });
+            await waitForRuntimeIdle(result.modelAlias, `${personaName}-swarm`);
             const review = sageReviewCandidateWorkspace(workspaceDir, sprintSlug, personaName);
+            await waitForRuntimeIdle(getRoleModelAlias("sage"), "sage");
+            let paperLanternHint = "";
+            if (knowledgeProviderForRole("sage") === "paperlantern-code" && review.status !== "pass") {
+              try {
+                const sprintTitle = topLevelValue(readCandidateSprint(workspaceDir, sprintSlug), "title") || sprintSlug;
+                paperLanternHint = await paperLanternExploreText(
+                  `${sprintTitle} | failure summary: ${review.summary || "candidate failed verification"}`,
+                  "Provide repair-oriented implementation guidance for a JavaScript coding benchmark. Focus on likely failure modes and practical alternatives."
+                );
+              } catch {
+                paperLanternHint = "";
+              }
+            }
             const shouldRunCritic = phaseName === "polish" || sessionMode === "afterpolish";
             const criticReview = shouldRunCritic
               ? criticReviewCandidateWorkspace(workspaceDir, sprintSlug, personaName, sessionMode)
               : null;
-            const candidate = { ...result, workspaceDir, review, criticReview };
+            const candidate = {
+              ...result,
+              workspaceDir,
+              review,
+              criticReview,
+              paperLanternHint,
+              phaseName,
+              phaseIndex,
+              roundIndex,
+              sequence: ++candidateSequence,
+              salvaged: false,
+            };
             results.push(candidate);
             phaseCandidates.push(candidate);
             bestOverall = betterCandidate(bestOverall || candidate, candidate);
@@ -5089,10 +6759,19 @@ async function runSwarm(optionalSprintSlug) {
             }
           } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            const recovered = message.includes("Timed out waiting for a completed pi session")
+            const recovered = (
+              message.includes("Timed out waiting for a completed pi session")
+              || message.includes("pi CLI never created a session file")
+              || message.includes("pi CLI stalled without completing session output")
+            )
               ? salvageTimedOutCandidateWorkspace(workspaceDir, sprintSlug, personaName, sessionMode)
               : null;
             if (recovered) {
+              recovered.phaseName = phaseName;
+              recovered.phaseIndex = phaseIndex;
+              recovered.roundIndex = roundIndex;
+              recovered.sequence = ++candidateSequence;
+              recovered.salvaged = true;
               results.push(recovered);
               phaseCandidates.push(recovered);
               bestOverall = betterCandidate(bestOverall || recovered, recovered);
@@ -5100,7 +6779,9 @@ async function runSwarm(optionalSprintSlug) {
                 anyPassing = true;
                 bestPassing = betterCandidate(bestPassing || recovered, recovered);
               }
-              failures.push({ personaName, message: `${message} | salvaged workspace review=${recovered.review.status} weighted=${recovered.review.weightedTotal}` });
+              if (!candidateEffectivePass(recovered)) {
+                failures.push({ personaName, message: `${message} | salvaged workspace review=${recovered.review.status} weighted=${recovered.review.weightedTotal}` });
+              }
               continue;
             }
             failures.push({ personaName, message });
@@ -5225,6 +6906,7 @@ async function runSwarm(optionalSprintSlug) {
   }
 
   if (!mvpWinner) {
+    writeSwarmPersonaMemory(taskPacket, sprintSlug, sessionMode, phaseLogs);
     throw new Error("Swarm execution produced no candidate winner; all candidate runs appear to have failed before review");
   }
 
@@ -5239,11 +6921,13 @@ async function runSwarm(optionalSprintSlug) {
       workspaceDir: sessionMode === "afterpolish" ? process.cwd() : mvpWinner.workspaceDir,
       bestScore: Number(mvpWinner.review.weightedTotal || 0),
       branchIndex: 1,
+      incumbent: mvpWinner,
     }];
     const polishPhaseCap = sessionMode === "high_polish" ? maxPolishPhases : 1;
     for (let phaseIndex = 1; phaseIndex <= polishPhaseCap; phaseIndex += 1) {
       const nextBranches = [];
       for (const branch of branches) {
+        seedPolishCarryForwardNotes(branch.workspaceDir, sprintSlug, branch.incumbent || mvpWinner, phaseIndex, branch.branchIndex);
         const phase = await runPhase("polish", phaseIndex, branch.workspaceDir, polishRounds, false, polishPersonas);
         const passingCandidates = phase.candidates
           .filter((candidate) => candidateEffectivePass(candidate))
@@ -5265,6 +6949,7 @@ async function runSwarm(optionalSprintSlug) {
             workspaceDir: phaseWinner.workspaceDir,
             bestScore: Math.max(branch.bestScore, bestPhaseScore),
             branchIndex: branch.branchIndex,
+            incumbent: phaseWinner,
           });
           continue;
         }
@@ -5282,6 +6967,7 @@ async function runSwarm(optionalSprintSlug) {
             workspaceDir: candidate.workspaceDir,
             bestScore: candidateCompositeScore(candidate),
             branchIndex: index + 1,
+            incumbent: candidate,
           });
         });
       }
@@ -5295,14 +6981,23 @@ async function runSwarm(optionalSprintSlug) {
     }
   }
 
-  const winnerSync = path.resolve(finalWinner.workspaceDir) !== path.resolve(process.cwd())
+  let winnerSync = path.resolve(finalWinner.workspaceDir) !== path.resolve(process.cwd())
     ? syncCandidateWorkspaceOutcome(finalWinner.workspaceDir, process.cwd(), sprintSlug)
     : { mode: "in-place", files: [] };
   let finalSprintContent = readFile(targetPath);
   finalSprintContent = replaceTopLevelValue(finalSprintContent, "winning_candidate", finalWinner.personaName);
   writeFile(targetPath, finalSprintContent);
 
-  const rootReview = maybeRunSageReview(sprintSlug, finalWinner.personaName);
+  let rootReview = maybeRunSageReview(sprintSlug, finalWinner.personaName);
+  if (candidateReviewMismatch(rootReview, finalWinner)) {
+    const reconciled = reconcileWinnerSync(rootDir, sprintSlug, finalWinner, rootReview, phaseLogs);
+    finalWinner = reconciled.winner || finalWinner;
+    rootReview = reconciled.rootReview || rootReview;
+    winnerSync = reconciled.winnerSync || winnerSync;
+    finalSprintContent = readFile(targetPath);
+    finalSprintContent = replaceTopLevelValue(finalSprintContent, "winning_candidate", finalWinner.personaName);
+    writeFile(targetPath, finalSprintContent);
+  }
   const criticReview = maybeRunCriticWorkspaceReview(sprintSlug, finalWinner.personaName);
   const logPath = path.join(rootDir, "logs", "agents", `${sprintSlug}-swarm-${stamp()}.json`);
   writeFile(
@@ -5329,6 +7024,7 @@ async function runSwarm(optionalSprintSlug) {
       2
     )}\n`
   );
+  writeSwarmPersonaMemory(taskPacket, sprintSlug, sessionMode, phaseLogs, logPath);
 
   finalSprintContent = readFile(targetPath);
   finalSprintContent = upsertScopedField(finalSprintContent, "latest_run", "status", "completed");
@@ -6050,6 +7746,16 @@ async function main() {
     case "role-models":
       roleModels();
       break;
+    case "sync-model-runtime":
+      await syncModelRuntimeCommand();
+      exitOneShot();
+      return;
+      break;
+    case "monitor-model-runtime":
+      forceExitAfterCommand = false;
+      await monitorModelRuntime(commandArgs[0]);
+      return;
+      break;
     case "set-role-model":
       setRoleModel(commandArgs[0], commandArgs[1]);
       break;
@@ -6070,6 +7776,15 @@ async function main() {
       break;
     case "knowledge-status":
       knowledgeStatus();
+      break;
+    case "knowledge-probe":
+      await knowledgeProbe();
+      break;
+    case "knowledge-list-tools":
+      await knowledgeListTools();
+      break;
+    case "knowledge-explore":
+      await knowledgeExplore(commandArgs.join(" "));
       break;
     case "set-knowledge-default":
       setKnowledgeDefault(commandArgs[0]);
@@ -6180,10 +7895,16 @@ async function main() {
     case "show-benchmark-project":
       showBenchmarkProject(commandArgs[0]);
       break;
+    case "reset-benchmark-project":
+      resetBenchmarkProject(commandArgs[0]);
+      break;
     case "run-benchmark-project":
       await runBenchmarkProject(commandArgs[0]);
       exitOneShot();
       return;
+      break;
+    case "run-project-qa":
+      runProjectQaCommand(commandArgs[0]);
       break;
     case "new-brief":
       createFromTemplate(briefTemplatePath, briefsDir, commandArgs[0] ?? "", "Heron brief");
@@ -6286,4 +8007,15 @@ async function main() {
   }
 }
 
-void main();
+export {
+  likelyPathsFromDiagnostics,
+  createProjectQaFollowUpTask,
+  workspaceFunctionHealthyForProject,
+  criticBlockedOnlyByProjectInfrastructure,
+  runProjectIntegrationQa,
+  writeSwarmPersonaMemory,
+};
+
+if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
+  void main();
+}
